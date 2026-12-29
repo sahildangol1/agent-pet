@@ -4,7 +4,9 @@ import PetCore
 @MainActor
 final class PetView: NSView, NSViewToolTipOwner {
   let sprite = CALayer()
+  let bubble = CAShapeLayer()
   let caption = CATextLayer()
+  private let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
   var navigate: () -> Void = {}
   var moved: (CGPoint) -> Void = { _ in }
   var options: () -> NSMenu = { NSMenu() }
@@ -21,14 +23,16 @@ final class PetView: NSView, NSViewToolTipOwner {
     sprite.minificationFilter = .nearest
     sprite.contentsGravity = .resizeAspect
     layer?.addSublayer(sprite)
+    let ink = NSColor(srgbRed: 0.14, green: 0.10, blue: 0.21, alpha: 1).cgColor
+    bubble.strokeColor = ink
+    bubble.lineWidth = 2
+    layer?.addSublayer(bubble)
     caption.alignmentMode = .center
-    caption.fontSize = 11
+    caption.fontSize = font.pointSize
     caption.contentsScale = 2
-    caption.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
-    caption.foregroundColor = NSColor.white.cgColor
-    caption.cornerRadius = 9
-    caption.masksToBounds = true
-    layer?.addSublayer(caption)
+    caption.font = font
+    caption.foregroundColor = ink
+    bubble.addSublayer(caption)
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
   }
@@ -71,26 +75,59 @@ final class PetView: NSView, NSViewToolTipOwner {
     ].compactMap { $0 }.joined(separator: "\n")
   }
 
+  static func extent(size: Int, labels: Bool, grouped: Bool) -> CGSize {
+    CGSize(
+      width: labels ? max(size, grouped ? 160 : 128) : size,
+      height: size + (labels ? 34 : 0))
+  }
+
+  private func setBubble(
+    _ title: String, state: Activity, above side: CGFloat, centeredAt center: CGFloat
+  ) {
+    let textWidth = (title as NSString).size(withAttributes: [.font: font]).width
+    let width = max(52, ceil(textWidth / 2) * 2 + 26)
+    let mid = width / 2
+    bubble.frame = CGRect(x: center - mid, y: side, width: width, height: 34)
+    let path = CGMutablePath()
+    // Stepped cloud edges and a short tail stay on the same pixel grid as the sprite.
+    let points: [(CGFloat, CGFloat)] = [
+      (mid - 6, 8), (mid - 6, 5), (mid - 3, 5), (mid - 3, 2), (mid + 1, 2), (mid + 1, 5),
+      (mid + 4, 5), (mid + 4, 8),
+      (width - 8, 8), (width - 8, 10), (width - 4, 10), (width - 4, 14), (width - 2, 14),
+      (width - 2, 22), (width - 4, 22), (width - 4, 26), (width - 8, 26), (width - 8, 28),
+      (width - 16, 28), (width - 16, 30), (mid + 9, 30), (mid + 9, 32), (mid - 9, 32),
+      (mid - 9, 30), (16, 30), (16, 28), (8, 28), (8, 26), (4, 26), (4, 22),
+      (2, 22), (2, 14), (4, 14), (4, 10), (8, 10), (8, 8),
+    ]
+    path.addLines(between: points.map { CGPoint(x: $0.0, y: $0.1) })
+    path.closeSubpath()
+    bubble.path = path
+    let tint: (CGFloat, CGFloat, CGFloat)
+    switch state {
+    case .failed: tint = (1, 0.78, 0.80)
+    case .permission, .blocked, .question, .auth: tint = (1, 0.90, 0.62)
+    case .completed: tint = (0.71, 1, 0.87)
+    case .idle, .unknown, .disconnected: tint = (0.92, 0.90, 1)
+    default: tint = (0.94, 0.99, 1)
+    }
+    bubble.fillColor = NSColor(srgbRed: tint.0, green: tint.1, blue: tint.2, alpha: 1).cgColor
+    caption.frame = CGRect(x: 6, y: 11, width: width - 12, height: 15)
+    caption.string = title
+  }
+
   func configure(size: Int, labels: Bool, dim: Bool, position: CGPoint) {
     guard let window else { return }
     let state = agent?.activity ?? .idle
     let label = agent == nil ? "Resting" : state.label
     let title = groupCount > 0 ? "\(groupCount) · " + label : label
-    caption.string = title
-    caption.backgroundColor =
-      (state.priority == 5
-      ? NSColor(red: 0.63, green: 0.22, blue: 0.12, alpha: 0.97)
-      : state == .failed ? .systemRed : NSColor(white: 0.10, alpha: 0.88)).cgColor
     setAccessibilityLabel((agent?.species.rawValue ?? "AgentPet") + " · " + title)
-    caption.isHidden = !labels
-    let offset: CGFloat = labels ? 20 : 0
     let side = CGFloat(size)
-    let width = max(side, labels ? 130 : 0)
-    window.setFrame(
-      CGRect(origin: position, size: CGSize(width: width, height: side + offset)), display: false)
+    let extent = Self.extent(size: size, labels: labels, grouped: groupCount > 0)
+    window.setFrame(CGRect(origin: position, size: extent), display: false)
     window.alphaValue = dim ? 0.72 : 1
-    caption.frame = CGRect(x: (width - 130) / 2, y: 0, width: 130, height: 18)
-    sprite.frame = CGRect(x: (width - side) / 2, y: offset, width: side, height: side)
+    sprite.frame = CGRect(x: (extent.width - side) / 2, y: 0, width: side, height: side)
+    bubble.isHidden = !labels
+    if labels { setBubble(title, state: state, above: side, centeredAt: extent.width / 2) }
     removeAllToolTips()
     addToolTip(bounds, owner: self, userData: nil)
   }
@@ -169,8 +206,9 @@ final class Overlay {
     }
     let side = CGFloat(
       ordered.map { placements[$0.pane.key]?.size ?? appearance.size }.max() ?? appearance.size)
-    let columns = max(1, Int((main.visibleFrame.width - 18) / (max(side, 130) + 6)))
-    let rows = max(1, Int((main.visibleFrame.height - 12) / (side + 26)))
+    let cell = PetView.extent(size: Int(side), labels: true, grouped: false)
+    let columns = max(1, Int((main.visibleFrame.width - 18) / (cell.width + 6)))
+    let rows = max(1, Int((main.visibleFrame.height - 12) / (cell.height + 6)))
     let compact = appearance.compact || ordered.count > min(24, columns * rows)
     var selected: [(String, Agent?)] = ordered.map { ($0.pane.key, $0) }
     if ordered.isEmpty {
@@ -200,7 +238,7 @@ final class Overlay {
       let location = placements[key]
       let size = location?.size ?? appearance.size
       let labels = appearance.captions || compact || (agent?.activity.priority ?? 0) >= 4
-      let extent = CGSize(width: max(size, labels ? 130 : 0), height: size + (labels ? 20 : 0))
+      let extent = PetView.extent(size: size, labels: labels, grouped: view.groupCount > 0)
       if right - extent.width < main.visibleFrame.minX {
         right = main.visibleFrame.maxX - 18
         bottom += line + 6

@@ -4,7 +4,7 @@ Maple and Orbit live above your windows and follow Claude Code and Codex CLI ses
 
 ![Four offscreen AppKit panel captures showing working, approval, completion and idle](docs/panels.png)
 
-**v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Desktop launch, live Rex discovery and signing still need release validation. See [verification and performance](docs/Performance.md).
+**v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Rex 1.0.1. The local package is ad hoc signed. See [verification and performance](docs/Performance.md).
 
 ## Install and use
 
@@ -19,6 +19,10 @@ Hover for a project basename when known, agent, host, session and block suffixes
 
 Remote monitoring is opt-in. Enter a trusted, preconfigured Rex host label under **Rex hosts → Add remote host**. Rex handles authentication. Do not enter a URL, credentials or SSH command. Up to eight extra labels are supported. Use one label per distinct server. Network access by Rex for that host continues until removed.
 
+### Does it work outside Rex?
+
+AgentPet runs independently, but discovery requires Rex. Sessions on a monitored Rex server are visible wherever you access them. Running Claude Code or Codex directly in Terminal.app, iTerm2, Ghostty or a plain tmux session does not produce a pet. Without a Rex connection, the resting companion remains available.
+
 ### How much can the pets tell?
 
 Rex can report idle, working, input needed, completed and failed. It can distinguish questions, authentication and approvals. The CLI and agent versions determine what actually appears. An identified process without a status shows **No status**. An unrecognized wrapper without a report may be invisible. The extra poses for planning, thinking, reading, editing, execution, testing and compaction are available in the renderer. OSC 7501 does not identify these activities. AgentPet ignores messages, titles and prompt text. [Integration details](docs/Architecture.md)
@@ -27,7 +31,7 @@ Rex can report idle, working, input needed, completed and failed. It can disting
 
 ### Appearance and migration
 
-Use **Appearance** to switch each agent between Maple, Orbit and one imported sheet. Load a transparent PNG or WebP, then assign **Custom**. Export/import a JSON file to transfer global size, captions, snap, translucency, character choices, grouping and any embedded sheet. This excludes machine layout, Rex hosts, live activity and login consent. Only share art you have permission to distribute. Export includes the original image bytes and any embedded metadata. [Atlas specification](docs/Architecture.md#sprite-sheets)
+Activity appears in a pixel speech bubble above each pet. Under **Appearance**, toggle **Activity labels** to hide routine bubbles. Input requests, failures and the compact summary stay visible. Use **Appearance** to switch each agent between Maple, Orbit and one imported sheet. Load a transparent PNG or WebP, then assign **Custom**. Export/import a JSON file to transfer global size, captions, snap, translucency, character choices, grouping and any embedded sheet. This excludes machine layout, Rex hosts, live activity and login consent. Only share art you have permission to distribute. Export includes the original image bytes and any embedded metadata. [Atlas specification](docs/Architecture.md#sprite-sheets)
 
 ## Build on a Mac
 
@@ -50,4 +54,4 @@ For removal, turn off **Launch at login**, quit and move the app to Trash. If ma
 
 With a source checkout, quit first and run `scripts/uninstall.sh /Applications --purge`. This unregisters the login item and deletes the app and preferences. Omit `--purge` to keep preferences. No Rex or agent files are changed.
 
-[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [Proposed license](LICENSE)
+[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [MIT license](LICENSE)

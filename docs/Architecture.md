@@ -21,7 +21,7 @@ The code caps a line at 64 KiB, a snapshot at 2 MiB, a pane at 256 records and t
 
 ## Rendering
 
-AppKit creates borderless nonactivating panels on all Spaces, with a nearest-filtered sprite layer and an optional text layer. One timer drives every panel at 10 Hz, dropping to 1.25 Hz for exclusively idle, unknown and disconnected states. Hidden, paused and Reduce Motion states stop the timer. The app reuses cropped CGImages across panes. Core Animation implicit actions are disabled during updates. Positions are clamped to the display with greatest overlap. Inactive positions are pruned above 256 saved entries.
+AppKit creates borderless nonactivating panels on all Spaces, with a nearest-filtered sprite layer and an optional speech bubble above the sprite. Its shape and caption update on layout or state changes. One timer drives every panel at 10 Hz, dropping to 1.25 Hz for exclusively idle, unknown and disconnected states. Hidden, paused and Reduce Motion states stop the timer. The app reuses cropped CGImages across panes. Core Animation implicit actions are disabled during updates. Positions are clamped to the display with greatest overlap. Inactive positions are pruned above 256 saved entries.
 
 ## Sprite sheets
 

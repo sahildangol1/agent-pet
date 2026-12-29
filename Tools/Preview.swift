@@ -14,7 +14,7 @@ let atlases = try ["Maple", "Orbit"].map {
 }
 for (i, state) in [Activity.working, .permission, .completed, .idle].enumerated() {
   let panel = NSPanel(
-    contentRect: NSRect(x: 0, y: 0, width: 130, height: 148),
+    contentRect: .zero,
     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
   panel.backgroundColor = .clear
   panel.isOpaque = false
@@ -27,16 +27,26 @@ for (i, state) in [Activity.working, .permission, .completed, .idle].enumerated(
   CATransaction.begin()
   CATransaction.setDisableActions(true)
   view.configure(size: 192, labels: false, dim: false, position: .zero)
-  precondition(panel.frame.width == 192)
+  precondition(panel.frame.width == 192 && view.bubble.isHidden)
+  for count in [0, 10, 2048] {
+    view.groupCount = count
+    for size in Appearance.sizes {
+      view.configure(size: size, labels: true, dim: false, position: .zero)
+      precondition(view.bounds.contains(view.bubble.frame))
+      precondition(view.bubble.frame.minY >= view.sprite.frame.maxY)
+      precondition(view.bubble.frame.midX == view.sprite.frame.midX)
+    }
+  }
+  view.groupCount = 0
   view.configure(size: 128, labels: true, dim: false, position: .zero)
-  precondition(panel.frame.size == CGSize(width: 130, height: 148) && !panel.canBecomeKey)
+  precondition(panel.frame.size == CGSize(width: 128, height: 162) && !panel.canBecomeKey)
   view.drawFrame(view.agent!.since.addingTimeInterval(0.35), frozen: false)
   view.layoutSubtreeIfNeeded()
   view.layer?.displayIfNeeded()
   view.caption.displayIfNeeded()
   CATransaction.commit()
   bitmap.saveGState()
-  bitmap.translateBy(x: CGFloat(10 + i * 150), y: 26)
+  bitmap.translateBy(x: CGFloat(11 + i * 150), y: 19)
   view.layer!.render(in: bitmap)
   bitmap.restoreGState()
 }
