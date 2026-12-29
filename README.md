@@ -4,7 +4,7 @@ Maple and Orbit live above your windows and follow Claude Code and Codex CLI ses
 
 ![Four offscreen AppKit panel captures showing working, approval, completion and idle](docs/panels.png)
 
-**v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Rex 1.0.1. The local package is ad hoc signed. See [verification and performance](docs/Performance.md).
+**v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code and Codex in Rex 1.0.1. The local package is ad hoc signed. See [verification and performance](docs/Performance.md).
 
 ## Install and use
 

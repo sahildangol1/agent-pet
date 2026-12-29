@@ -9,6 +9,7 @@ scripts/test.sh
 scripts/preview.sh
 scripts/rex-smoke.sh
 scripts/package.sh
+scripts/desktop-smoke.sh
 (cd dist && shasum -a 256 -c AgentPet-v0.1.0-universal-dev.sha256)
 ```
 

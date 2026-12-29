@@ -27,9 +27,7 @@ if [[ ${DMG:-1} == 1 ]]; then
     trap 'rm -rf "$stage"' EXIT
     ditto "$app" "$stage/AgentPet.app"
     ln -s /Applications "$stage/Applications"
-    hdiutil makehybrid -hfs -hfs-volume-name AgentPet -o "$stage.dmg" "$stage"
-    hdiutil convert "$stage.dmg" -ov -format UDZO -o "$output.dmg"
-    rm -f "$stage.dmg"
+    hdiutil create -ov -fs HFS+ -format UDZO -volname AgentPet -srcfolder "$stage" "$output.dmg"
     if [[ -n ${SIGN_IDENTITY:-} ]]; then
         codesign --force --timestamp --sign "$SIGN_IDENTITY" "$output.dmg"
     fi
@@ -38,6 +36,12 @@ if [[ ${DMG:-1} == 1 ]]; then
         xcrun stapler staple "$output.dmg"
     fi
     hdiutil verify "$output.dmg"
+    # An intact disk image can still contain an invalid signed app.
+    mountpoint=$(mktemp -d "$PWD/.build/mount.XXXXXX")
+    hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$output.dmg" >/dev/null
+    trap 'hdiutil detach "$mountpoint"; rmdir "$mountpoint"; rm -rf "$stage"' EXIT
+    codesign --verify --strict "$mountpoint/AgentPet.app"
+    cmp LICENSE "$mountpoint/AgentPet.app/Contents/Resources/LICENSE"
     files+=("$base.dmg")
 fi
 (cd dist; shasum -a 256 "${files[@]}" > "$base.sha256"; shasum -a 256 -c "$base.sha256")
