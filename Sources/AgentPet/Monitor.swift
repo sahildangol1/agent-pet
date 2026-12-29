@@ -14,6 +14,7 @@ struct CLI: Sendable {
     guard let result = lookup.data, let target = Rex.destination(result, for: pane) else {
       return lookup.error ?? "Check that one Mac Rex client is connected and the pane still exists."
     }
+    // Focus alone changes the server but not the tab Rex shows. This needs Remote Control in Rex.
     let chosen = runDetailed(
       pane.host,
       [
@@ -21,7 +22,8 @@ struct CLI: Sendable {
         "session_id=" + pane.session, "window_id=" + target.window,
       ])
     if chosen.data == nil { return chosen.error ?? "Check that Remote Control is enabled in Rex." }
-    let focused = runDetailed(pane.host, ["focus", "-s", pane.session, "-w", target.window, pane.block])
+    let focused = runDetailed(
+      pane.host, ["focus", "-s", pane.session, "-w", target.window, pane.block])
     return focused.data == nil ? (focused.error ?? "Could not focus the pane.") : nil
   }
   static func locate() -> URL? {

@@ -130,7 +130,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
           "Couldn’t select the Terminal tab. Allow AgentPet to control Terminal under System Settings → Privacy & Security → Automation and check that the tab still exists."
         )
       } else {
-        let reason = detail ?? "Check that one Mac Rex client is connected and the pane still exists."
+        let reason =
+          detail ?? "Check that one Mac Rex client is connected and the pane still exists."
         self?.warn("Couldn’t select the pane. \(reason)")
       }
     }

@@ -20,10 +20,17 @@ Rex is optional if you only use Apple Terminal.
 
 ## Install and use
 
-1. Download the ZIP or DMG from GitHub Releases, or [build it](#build-on-a-mac). To verify a download, compare `shasum -a 256 filename` with the checksum file.
-2. Move AgentPet.app into Applications and open it. Maple rests on your desktop until an agent starts. Gatekeeper may block ad hoc development builds.
+1. Install Xcode 16 or later, or its command line tools (`xcode-select --install`). Then run:
+
+   ```sh
+   git clone https://github.com/sahildangol1/agent-pet.git
+   cd agent-pet
+   scripts/install.sh
+   ```
+
+2. Maple rests on your desktop until an agent starts. **To update later**, run `git pull && scripts/install.sh` in the same folder. Your settings are kept.
 3. Run `claude`, `codex` or `agy` in a supported terminal. A pet appears within a few seconds and leaves when the agent exits. No agent or terminal settings to change.
-4. Click a pet to jump to its agent. For Apple Terminal, macOS asks once for permission. If you declined, allow it under System Settings → Privacy & Security → Automation.
+4. Click a pet to jump to its exact tab. For Rex, first turn on **Remote Control** in Rex → Settings → General. It is off by default and lets programs connected to your Rex server control the Rex app. For Apple Terminal, macOS asks once for permission. If you declined, allow it under System Settings → Privacy & Security → Automation.
 
 | To | Do this |
 |---|---|
@@ -60,11 +67,11 @@ open dist/AgentPet.app
 scripts/package.sh
 ```
 
-Use the bundle for running the app. A bare SwiftPM executable has no packaged art. `scripts/install.sh` copies a build into Applications and opens it, refusing to overwrite another copy. Pass `"$HOME/Applications"` for a user-only install. [Build and release instructions](docs/Release.md)
+Use the bundle for running the app. A bare SwiftPM executable has no packaged art. `scripts/install.sh` builds, quits a running AgentPet, installs or replaces it in Applications and opens it. Pass `"$HOME/Applications"` for a user-only install. [Build and release instructions](docs/Release.md)
 
 ## Update or remove
 
-Quit from the paw menu. Replace the old app in the same Applications directory with the new version. Launch once and check login registration. Preferences survive replacement. Sessions are rediscovered. There is no updater or background download.
+Run `git pull && scripts/install.sh`. Preferences survive and sessions are rediscovered. Check **Launch at login** afterwards. There is no background updater.
 
 For removal, turn off **Launch at login**, quit and move the app to Trash. If macOS shows a pending login request, remove it under System Settings → General → Login Items & Extensions. To remove stored appearance, positions and remote labels too, delete `~/Library/Application Support/AgentPet` and run `defaults delete app.agentpet.AgentPet`. Exported files remain wherever you saved them.
 
