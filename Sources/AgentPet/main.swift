@@ -124,10 +124,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc private func display() { overlay.refresh() }
 
   private func navigate(_ pane: Pane) {
-    monitor.navigate(pane) { [weak self] in
-      self?.warn(
-        "Couldn’t select the pane. Check that one Mac Rex client is connected and the pane still exists."
-      )
+    monitor.navigate(pane) { [weak self] detail in
+      if pane.host == TerminalApp.host {
+        self?.warn(
+          "Couldn’t select the Terminal tab. Allow AgentPet to control Terminal under System Settings → Privacy & Security → Automation and check that the tab still exists."
+        )
+      } else {
+        let reason = detail ?? "Check that one Mac Rex client is connected and the pane still exists."
+        self?.warn("Couldn’t select the pane. \(reason)")
+      }
     }
   }
   private func warn(_ message: String) {

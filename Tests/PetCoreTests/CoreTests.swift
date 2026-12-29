@@ -173,6 +173,15 @@ func changes() throws -> [Change] {
   }
 }
 
+@Test func staleStatusClearsWhenAgentReturnsToShell() {
+  var fleet = Fleet()
+  fleet.apply(.process(local, .codex, "demo"))
+  fleet.apply(.report(local, "", Record(app: "codex", activity: .working)))
+  #expect(fleet.agents[local]?.activity == .working)
+  fleet.apply(.process(local, nil, "demo"))
+  #expect(fleet.agents[local] == nil)
+}
+
 @Test func antigravityIdentity() throws {
   for name in ["agy", "antigravity", "gemini", "gemini-cli"] {
     let supported = name == "agy" || name == "antigravity"
@@ -200,11 +209,38 @@ func changes() throws -> [Change] {
 @Test func unambiguousMacClient() {
   let app =
     #"{"client_id":"client:abc","connection_state":"connected","info":{"kind":"app","platform":"macos"}}"#
-  func select(_ items: String) -> String? {
-    Rex.macClient(Data("{\"clients\":[\(items)]}".utf8))
+  func select(_ items: String, window: String = "window:77", block: String = "block:11") -> String?
+  {
+    let reply = """
+      {"clients":[\(items)],"window_id":"\(window)","session_id":"session:aa","block_id":"\(block)"}
+      """
+    return Rex.destination(Data(reply.utf8), for: local)?.client
   }
   #expect(select(app) == "client:abc")
+  #expect(select(app, window: "--help") == nil)
+  #expect(select(app, block: "block:other") == nil)
   #expect(select(app + "," + app) == nil)
   #expect(select(app.replacingOccurrences(of: "client:abc", with: "--help")) == nil)
   #expect(select(app.replacingOccurrences(of: "macos", with: "ios")) == nil)
+}
+
+@Test func terminalProcesses() {
+  func row(
+    _ pid: Int32, _ parent: Int32, _ name: String, foreground: Bool = true
+  ) -> TerminalApp.Row {
+    .init(pid: pid, parent: parent, foreground: foreground, tty: 1, name: name)
+  }
+  let rows = [
+    row(10, 1, "Terminal"), row(11, 10, "login"), row(12, 11, "zsh"),
+    row(13, 12, "claude"), row(14, 13, "zsh"), row(15, 14, "codex"),
+    row(16, 12, "codex", foreground: false),
+    row(17, 12, "agy"), row(18, 12, "vim"), row(20, 1, "rex"), row(21, 20, "claude"),
+    row(30, 31, "claude"), row(31, 30, "zsh"),
+  ]
+  #expect(TerminalApp.leaders(rows, under: 10).map(\.pid) == [13, 17])
+  #expect(TerminalApp.leaders(rows, under: 99).isEmpty)
+  #expect(TerminalApp.block("ttys001") == "s001")
+  #expect(TerminalApp.block("console") == nil)
+  #expect(TerminalApp.block("ttys0\" & x") == nil)
+  #expect(!Rex.validHost(TerminalApp.host))
 }

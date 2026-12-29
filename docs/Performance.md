@@ -40,11 +40,13 @@ A separate 15-second sample after launching the packaged app against the real lo
 
 ## Verified behavior
 
-- All 14 Swift tests passed, including a pipe that stays open until the first small batch has reached the state manager. A macOS Foundation pipe read previously delayed events until buffer fill or EOF. The streaming path now uses a single POSIX read per chunk.
+- All 16 Swift tests passed, including a pipe that stays open until the first small batch has reached the state manager. A macOS Foundation pipe read previously delayed events until buffer fill or EOF. The streaming path now uses a single POSIX read per chunk.
 - The live local Rex server exposed a working Codex session and an idle Claude Code session. The release app displayed two distinct panels on the desktop. Opening the bundle a second time retained a single instance. Running the snapshot without inherited Rex environment variables reproduced a 409 conflict before the fix. Explicit session attachment restored discovery.
 - The isolated Rex smoke check verified a real permission report, startup snapshot and removal. The desktop run verified five and ten individual windows, recovery of all ten on app restart, replacement by two after the disposable server restarted, no visible panels when hidden and CLI cleanup after quitting.
 - `scripts/preview.sh` exercised speech bubble bounds for all six sizes plus individual and compact counts. The preview also exercises a mouse click on each pet. A separate CLI test verifies the resulting client, session and pane arguments with a test double. The screenshot is an offscreen rendering of the actual AppKit views with synthetic states.
 - Apple Silicon and Intel slices target macOS 15. The ZIP and DMG include the MIT notice. Packaging checks the app signature inside a mounted, read-only image because a valid image checksum alone missed Finder metadata that broke strict signature verification.
+
+- Terminal.app discovery was checked on Apple Silicon with the packaged app, a disposable home and synthetic executables named `claude` and `codex`. Two tabs produced two panels, which left after the processes exited. A scan took 0.1 ms without agents and 2 ms with two. Selecting a tab by click was only compiled, not run, because it needs the user's Automation consent. Real agents in Terminal, Intel and a Developer ID build remain untested.
 
 ## Required before public distribution
 

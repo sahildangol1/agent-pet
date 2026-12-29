@@ -8,4 +8,6 @@ Rex is a trusted executable with access to your terminals. The all-events pipe c
 
 Remembered settings include optional host labels and pane IDs for manually customized layouts. They stay local. Appearance exports include any custom image in full, including image metadata. Use trusted images. Never treat an OSC report as proof of identity. A program in a pane can impersonate an agent. Inspect the terminal before responding to any request. Pet clicks request navigation only.
 
+Terminal.app support reads the local process table: executable names, parent and foreground IDs, and the working directory of matched agents. It does not read arguments, environment or terminal contents. A click on a Terminal pet sends Apple Events to select that tab, which needs the macOS Automation permission. That permission technically allows broader control of Terminal. AgentPet runs one fixed script with a validated tty name.
+
 Use trusted Rex installations and configured hosts. A remote host is opt-in and Rex manages its transport. Remove unused host labels. See README for full removal instructions.

@@ -1,21 +1,37 @@
 import Foundation
 
 package enum Rex {
-  package static func macClient(_ data: Data) -> String? {
-    struct Clients: Decodable {
+  // Look up the tab on click because Rex can move a pane between tabs.
+  package static let destinationScript = #"""
+    local apps = assert(rex.call("client.list", {kinds={"app"}}))
+    local result = assert(rex.call("target.resolve", {
+      kinds={"block"}, queries={rex.args.pane}, scope={session=rex.args.session}
+    })).results[1]
+    if result.status ~= "resolved" then return {} end
+    local t = result.target
+    return {clients=apps.clients, session_id=t.session_id, window_id=t.window_id, block_id=t.block_id}
+    """#
+
+  package static func destination(_ data: Data, for pane: Pane) -> (client: String, window: String)?
+  {
+    struct Destination: Decodable {
       struct Client: Decodable {
         struct Info: Decodable { let kind, platform: String? }
         let client_id, connection_state: String?
         let info: Info?
       }
       let clients: [Client]
+      let session_id, window_id, block_id: String
     }
-    guard let list = try? JSONDecoder().decode(Clients.self, from: data) else { return nil }
+    guard let list = try? JSONDecoder().decode(Destination.self, from: data),
+      list.session_id == pane.session, list.block_id == pane.block,
+      valid(list.window_id, "window")
+    else { return nil }
     let apps = list.clients.filter {
       $0.info?.kind == "app" && $0.info?.platform == "macos" && $0.connection_state == "connected"
     }
     guard apps.count == 1, let id = apps.first?.client_id, valid(id, "client") else { return nil }
-    return id
+    return (id, list.window_id)
   }
 
   static func valid(_ value: String, _ type: String) -> Bool {

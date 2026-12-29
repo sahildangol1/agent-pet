@@ -193,6 +193,8 @@ package struct Fleet {
         $0.value.activity == .completed || $0.value.activity == .failed
       }
     case .process(_, let species, let project):
+      // Rex can keep OSC 7501 records after an agent exits back to an interactive shell.
+      if terminal.process != nil && species == nil { terminal.records.removeAll() }
       terminal.process = species
       terminal.project = project ?? terminal.project
     case .project(_, let project): terminal.project = project

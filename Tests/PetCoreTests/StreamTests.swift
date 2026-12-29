@@ -31,7 +31,7 @@ func streamRestart() async throws {
   for file in ["events.jsonl", "startup.json"] {
     try fixture(file).write(to: temp.appending(path: file))
   }
-  let monitor = Monitor(executable: cli)
+  let monitor = Monitor(executable: cli, scanTerminals: false)
   var permission = false
   var disconnected = false
   var recovered = false
@@ -67,9 +67,11 @@ func streamRestart() async throws {
     #!/bin/sh
     cd "$(dirname "$0")" || exit 1
     shift 3
-    echo "$*" >> calls
-    if [ "$1" = client ]; then
-      echo '{"clients":[{"client_id":"client:mac","connection_state":"connected","info":{"kind":"app","platform":"macos"}}]}'
+    if [ "$1" = do ]; then
+      echo "$4 $5" >> calls
+      echo '{"session_id":"session:aa","block_id":"block:11","window_id":"window:77","clients":[{"client_id":"client:mac","connection_state":"connected","info":{"kind":"app","platform":"macos"}}]}'
+    else
+      echo "$*" >> calls
     fi
     """#
   try script.write(to: path, atomically: true, encoding: .utf8)
@@ -78,6 +80,31 @@ func streamRestart() async throws {
   let calls = try String(contentsOf: dir.appending(path: "calls"), encoding: .utf8)
   #expect(
     calls
-      == "client ls --json\n-C client:mac do session.select session_id=session:aa\nfocus -s session:aa block:11\n"
+      == "pane=block:11 session=session:aa\n-C client:mac do session.select session_id=session:aa window_id=window:77\nfocus -s session:aa -w window:77 block:11\n"
   )
+}
+
+// Covers the missing CLI on machines without Rex, such as CI.
+@Test func missingCLIDoesNotRaise() {
+  #expect(CLI(executable: nil).process("", []).executableURL == CLI.locate())
+}
+
+@Test func clickSurfacesRexError() throws {
+  let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let path = dir.appending(path: "rex")
+  let script = #"""
+    #!/bin/sh
+    shift 3
+    if [ "$1" = do ]; then
+      echo '{"session_id":"session:aa","block_id":"block:11","window_id":"window:77","clients":[{"client_id":"client:mac","connection_state":"connected","info":{"kind":"app","platform":"macos"}}]}'
+    else
+      echo "Error: Remote Control is disabled" >&2
+      exit 1
+    fi
+    """#
+  try script.write(to: path, atomically: true, encoding: .utf8)
+  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
+  #expect(CLI(executable: path).selectResult(local) == "Error: Remote Control is disabled")
 }

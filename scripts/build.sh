@@ -29,7 +29,7 @@ lipo -create "${slices[@]}" -output "$exe"
 lipo "$exe" -verify_arch arm64 x86_64
 strip -x "$exe"
 if [[ -n ${SIGN_IDENTITY:-} ]]; then
-    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$stage/AgentPet.app"
+    codesign --force --options runtime --entitlements AgentPet.entitlements --timestamp --sign "$SIGN_IDENTITY" "$stage/AgentPet.app"
 else
     codesign --force --sign - "$stage/AgentPet.app"
 fi

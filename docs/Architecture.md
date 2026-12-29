@@ -6,7 +6,7 @@ AgentPet is a Swift 6 accessory application. The local host key is the empty str
 
 `Monitor` owns one long-lived **Rex CLI child per host**. The CLI is an additional native process and its memory counts. Short-lived Rex calls read startup snapshots and perform user-initiated navigation. There are no agent hooks, per-pet processes, direct socket clients or pipes into agent stdin. Quitting terminates the event clients. After a hard kill, an orphaned CLI may remain until its next pipe write or server shutdown. Rex sessions and agents remain independent.
 
-The resolver checks the Rex Server app's current-version link in the user's Application Support directory, common Homebrew and local bin directories and the Rex bundle. No interactive shell runs. Rex receives separate argument strings, a small environment allowlist, null stdin and `--autostart=false`. Only remote labels enable `-S`. A changed label or two aliases of the same server can change or duplicate identities.
+The resolver checks the Rex Server app's current-version link in the user's Application Support directory and common Homebrew and local bin directories. It skips the Rex app bundle because its executable is the GUI, which would open extra windows. No interactive shell runs. Rex receives separate argument strings, a small environment allowlist, null stdin and `--autostart=false`. Only remote labels enable `-S`. A changed label or two aliases of the same server can change or duplicate identities.
 
 ## Discovery and reconciliation
 
@@ -17,7 +17,11 @@ The resolver checks the Rex Server app's current-version link in the user's Appl
 
 The parser recognizes exact Claude, claude-code, Codex, codex-cli, agy and antigravity identities case-insensitively. It uses [OSC 7501](https://www.superlogical.com/rex/docs/build/program-status) state and blocked kind only. Children inherit the nearest named ancestor. Clearing a path removes its subtree. Input requests outrank errors, work, completion and idle. Equal priorities within a pane break ties by path. A report replaces its previous record. Repeats leave observation time unchanged. Done and error stay visible until Rex updates, acknowledges by removal or closes the pane. A click resolves the single connected macOS Rex app, then uses [session.select and focus](https://www.superlogical.com/rex/docs/reference/cli), never an acknowledgment keystroke. Rex decides the acknowledgment policy.
 
-The code caps a line at 64 KiB, a snapshot at 2 MiB, a pane at 256 records and the whole fleet at 2,048 terminals. Larger inputs may be dropped. The integration targets the public CLI. Rex 1.0.1 requires session.attach for a CLI without an inherited pane. The isolated smoke test runs without REX_BLOCK to cover this launch path. A future terminal adapter should supply `Change` values and implement its own user-initiated focus action.
+The code caps a line at 64 KiB, a snapshot at 2 MiB, a pane at 256 records and the whole fleet at 2,048 terminals. Larger inputs may be dropped. The integration targets the public CLI. Rex 1.0.1 requires session.attach for a CLI without an inherited pane. The isolated smoke test runs without REX_BLOCK to cover this launch path. Another terminal adapter should supply `Change` values and implement its own user-initiated focus action.
+
+## Terminal.app
+
+`TerminalApp` scans the process table every two seconds while Terminal runs, with no child process. A pet is a foreground process whose executable name is a known agent and whose ancestors lead to Terminal. An agent started by another agent stays with the outer pet. Panes started by the Rex server or a tmux server descend from those servers, so they are not counted twice. The key is the fixed host `macOS Terminal`, which no Rex label can match, plus the tty. Activity is always unknown. A click runs a fixed AppleScript that finds the tab by tty. Notarized builds need `AgentPet.entitlements` for this. An agent whose executable is plain `node` is missed.
 
 ## Rendering
 

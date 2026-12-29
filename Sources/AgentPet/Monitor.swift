@@ -3,13 +3,26 @@ import PetCore
 
 struct CLI: Sendable {
   let executable: URL?
-  func select(_ pane: Pane) -> Bool {
-    guard let clients = run(pane.host, ["client", "ls", "--json"]),
-      let client = Rex.macClient(clients)
-    else { return false }
-    return run(pane.host, ["-C", client, "do", "session.select", "session_id=" + pane.session])
-      != nil
-      && run(pane.host, ["focus", "-s", pane.session, pane.block]) != nil
+  func select(_ pane: Pane) -> Bool { selectResult(pane) == nil }
+  func selectResult(_ pane: Pane) -> String? {
+    let lookup = runDetailed(
+      pane.host,
+      [
+        "do", "-e", Rex.destinationScript,
+        "pane=" + pane.block, "session=" + pane.session, "--json",
+      ])
+    guard let result = lookup.data, let target = Rex.destination(result, for: pane) else {
+      return lookup.error ?? "Check that one Mac Rex client is connected and the pane still exists."
+    }
+    let chosen = runDetailed(
+      pane.host,
+      [
+        "-C", target.client, "do", "session.select",
+        "session_id=" + pane.session, "window_id=" + target.window,
+      ])
+    if chosen.data == nil { return chosen.error ?? "Check that Remote Control is enabled in Rex." }
+    let focused = runDetailed(pane.host, ["focus", "-s", pane.session, "-w", target.window, pane.block])
+    return focused.data == nil ? (focused.error ?? "Could not focus the pane.") : nil
   }
   static func locate() -> URL? {
     let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -17,7 +30,6 @@ struct CLI: Sendable {
       home
         + "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
       "/opt/homebrew/bin/rex", "/usr/local/bin/rex", home + "/.local/bin/rex",
-      "/Applications/Rex.app/Contents/MacOS/rex",
     ]
     return paths.first(where: FileManager.default.isExecutableFile(atPath:)).map {
       URL(fileURLWithPath: $0)
@@ -26,7 +38,8 @@ struct CLI: Sendable {
 
   func process(_ host: String, _ args: [String]) -> Process {
     let task = Process()
-    task.executableURL = executable ?? CLI.locate()
+    // Assigning nil raises an Objective-C exception.
+    if let url = executable ?? CLI.locate() { task.executableURL = url }
     task.environment = ProcessInfo.processInfo.environment.filter {
       ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "PATH", "SSH_AUTH_SOCK"].contains($0.key)
     }
@@ -38,12 +51,42 @@ struct CLI: Sendable {
   }
 
   func run(_ host: String, _ args: [String]) -> Data? {
+    runDetailed(host, args, captureError: false).data
+  }
+
+  private final class ErrorBuffer: @unchecked Sendable {
+    // Written solely by the stderr reader before errGroup.wait() completes.
+    var data = Data()
+  }
+
+  private func runDetailed(_ host: String, _ args: [String], captureError: Bool = true) -> (
+    data: Data?, error: String?
+  ) {
     let task = process(host, args)
     let pipe = Pipe()
+    let errPipe = captureError ? Pipe() : nil
     task.standardOutput = pipe
-    guard task.executableURL != nil else { return nil }
+    if let errPipe { task.standardError = errPipe }
+    guard task.executableURL != nil else { return (nil, "Rex CLI not found.") }
+    let errorBuffer = ErrorBuffer()
+    let errGroup = DispatchGroup()
     do {
       try task.run()
+      if let errPipe {
+        errGroup.enter()
+        DispatchQueue.global(qos: .utility).async {
+          defer { errGroup.leave() }
+          var buf = [UInt8](repeating: 0, count: 1024)
+          while true {
+            let n = Darwin.read(errPipe.fileHandleForReading.fileDescriptor, &buf, buf.count)
+            if n < 0 && errno == EINTR { continue }
+            guard n > 0 else { break }
+            if errorBuffer.data.count < 1024 {
+              errorBuffer.data.append(contentsOf: buf.prefix(min(n, 1024 - errorBuffer.data.count)))
+            }
+          }
+        }
+      }
       DispatchQueue.global().asyncAfter(deadline: .now() + 20) { [weak task] in
         guard let task else { return }
         if task.isRunning { task.terminate() }
@@ -52,15 +95,25 @@ struct CLI: Sendable {
       while let chunk = try pipe.fileHandleForReading.read(upToCount: 32768), !chunk.isEmpty {
         guard data.count + chunk.count <= 2_097_152 else {
           task.terminate()
-          return nil
+          errGroup.wait()
+          return (nil, nil)
         }
         data.append(chunk)
       }
       task.waitUntilExit()
-      return task.terminationStatus == 0 ? data : nil
+      errGroup.wait()
+      if task.terminationStatus == 0 { return (data, nil) }
+      let raw = String(decoding: errorBuffer.data, as: UTF8.self)
+      let line =
+        raw.split(whereSeparator: \.isNewline)
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .first { !$0.isEmpty }
+      let message = line.map { String($0.unicodeScalars.filter { $0.value >= 32 }.prefix(240)) }
+      return (nil, message)
     } catch {
       if task.isRunning { task.terminate() }
-      return nil
+      errGroup.wait()
+      return (nil, nil)
     }
   }
 }
@@ -78,14 +131,21 @@ final class Monitor {
     var work: Task<Void, Never>?
   }
   private let cli: CLI
-  init(executable: URL? = nil) { cli = CLI(executable: executable) }
+  private let scanTerminals: Bool
+  init(executable: URL? = nil, scanTerminals: Bool = true) {
+    cli = CLI(executable: executable)
+    self.scanTerminals = scanTerminals
+  }
   private var connections = [String: Connection]()
   private var fleet = Fleet()
+  private var terminal: Task<Void, Never>?
   var agents: [Agent] { Array(fleet.agents.values) }
   var statuses: [String: String] { connections.mapValues(\.status) }
   var changed: () -> Void = {}
 
   func stop() {
+    terminal?.cancel()
+    fleet.clear(TerminalApp.host)
     for (host, c) in connections {
       c.work?.cancel()
       c.cleanup?.cancel()
@@ -103,6 +163,25 @@ final class Monitor {
       connections[host] = connection
       connect(host, connection)
     }
+    if scanTerminals {
+      terminal = Task { [weak self] in
+        while !Task.isCancelled {
+          self?.scanTerminal()
+          try? await Task.sleep(for: .seconds(2), tolerance: .milliseconds(500))
+        }
+      }
+    }
+  }
+
+  private func scanTerminal() {
+    let app = NSRunningApplication.runningApplications(withBundleIdentifier: TerminalApp.bundle)
+      .first
+    guard let rows = app.map({ TerminalApp.snapshot(under: $0.processIdentifier) }) ?? [] else {
+      return
+    }
+    let old = fleet.agents
+    fleet.synchronize(host: TerminalApp.host, snapshot: rows, pending: [])
+    if fleet.agents != old { changed() }
   }
 
   private func connect(_ host: String, _ c: Connection) {
@@ -233,25 +312,33 @@ final class Monitor {
     }
   }
 
-  func navigate(_ pane: Pane, failed: @escaping @MainActor () -> Void) {
+  func navigate(_ pane: Pane, failed: @escaping @MainActor (String?) -> Void) {
     guard let agent = fleet.agents[pane], agent.activity != .disconnected else { return }
+    if pane.host == TerminalApp.host {
+      if !TerminalApp.select(pane) { failed(nil) }
+      return
+    }
     let cli = self.cli
     Task {
-      let selected = await Task.detached { cli.select(pane) }.value
-      guard selected,
+      if let error = await Task.detached(operation: { cli.selectResult(pane) }).value {
+        failed(error)
+        return
+      }
+      guard
         let app = NSRunningApplication.runningApplications(
           withBundleIdentifier: "com.superlogical.rex"
-        ).first
+        ).first, let url = app.bundleURL
       else {
-        failed()
+        failed("Rex app is not running.")
         return
       }
       NSApp.yieldActivation(to: app)
-      if !app.activate(), let url = app.bundleURL {
-        do {
-          _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
-        } catch { failed() }
-      }
+      let config = NSWorkspace.OpenConfiguration()
+      config.activates = true
+      config.createsNewApplicationInstance = false
+      do {
+        _ = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
+      } catch { failed("Could not activate Rex.") }
     }
   }
 }

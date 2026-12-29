@@ -1,27 +1,43 @@
 # AgentPet
 
-Maple follows Claude Code, Orbit follows Codex, and Sprig follows Antigravity (`agy`) in Rex. Gemini CLI is unsupported. The paw menu controls the whole desktop. No account, hooks, project files or model calls.
+Maple follows Claude Code, Orbit follows Codex, and Sprig follows Antigravity (`agy`) in Rex and Apple's Terminal. The paw menu controls the whole desktop. No account, hooks, project files or model calls.
 
 ![Four offscreen AppKit panel captures showing working, approval, completion and idle](docs/panels.png)
 
 **v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code, Codex and Antigravity in Rex 1.0.1. The local package is ad hoc signed. See [verification and performance](docs/Performance.md).
 
+## Supported terminals
+
+AgentPet is a separate Mac app, but it only sees agents in these terminals:
+
+| Terminal | Pet appears | Live status | Click opens |
+|---|---|---|---|
+| Rex (tested with 1.0.1) | Yes | Working, input needed, done, failed | Session and pane |
+| Apple Terminal | Yes | No, shows **No status** | Window and tab |
+| iTerm2, Ghostty, tmux, others | No | No | No |
+
+Rex is optional if you only use Apple Terminal.
+
 ## Install and use
 
-1. Install Rex and open it. The integration targets the Rex 1.0.1 CLI and servers supporting OSC 7501. No need to edit Rex or agent settings.
-2. For a published release, download the universal ZIP or DMG and the SHA-256 file from GitHub Releases. Compare the download with the matching line in the checksum file using `shasum -a 256 filename`.
-3. Move AgentPet.app into Applications. Open it and choose **Launch at login** in the paw menu. Approve the login item in System Settings if macOS requests it. A prebuilt app needs no developer tools. Ad hoc development builds may be blocked by Gatekeeper. Use a locally built copy until a notarized release is available.
-4. A resting Maple appears by default. Rex monitoring follows every local session, including background tabs. The paw menu shows the connection state. If Rex starts later, AgentPet retries automatically. Choose **Rex hosts → Reconnect** to retry immediately.
+1. Download the ZIP or DMG from GitHub Releases, or [build it](#build-on-a-mac). To verify a download, compare `shasum -a 256 filename` with the checksum file.
+2. Move AgentPet.app into Applications and open it. Maple rests on your desktop until an agent starts. Gatekeeper may block ad hoc development builds.
+3. Run `claude`, `codex` or `agy` in a supported terminal. A pet appears within a few seconds and leaves when the agent exits. No agent or terminal settings to change.
+4. Click a pet to jump to its agent. For Apple Terminal, macOS asks once for permission. If you declined, allow it under System Settings → Privacy & Security → Automation.
 
-Hover for a project basename when known, agent, host, session and block suffixes and elapsed time since the app observed the state. Click the pet or its speech bubble to bring Rex forward and focus its session and pane. With multiple instances of the same agent, the bubble adds the last four characters of its pane ID. Navigation needs one connected Mac Rex client. AgentPet sends no keystrokes. Drag across displays and release to snap. Right-click for a size override or use **Global size**. **Reset layout** clears saved positions and individual sizes.
+| To | Do this |
+|---|---|
+| Move a pet | Drag it. **Reset layout** undoes all moves and sizes |
+| Resize | Right-click the pet, or **Global size** for all |
+| See project, agent and elapsed time | Hover |
+| Combine all pets into one | **Compact summary**. Automatic above 24 agents or when the screen is full |
+| Hide or freeze pets | **Hide pets** or **Pause motion** |
+| Start with your Mac | **Launch at login** |
+| Fix a lost Rex connection | **Rex hosts → Reconnect** |
 
-**Compact summary** shows the count and the highest priority state. The **Agents** menu lists all detected panes. The app groups automatically when the estimated grid is full or there are more than 24 panes. **Pause motion** freezes animation while status updates continue. **Hide pets** persists until you show them. System Reduce Motion also stops the clock.
+Bold items are in the paw menu in the menu bar. AgentPet never types into your terminal. Clicking a Rex pet needs exactly one connected Mac Rex client.
 
-Remote monitoring is opt-in. Enter a trusted, preconfigured Rex host label under **Rex hosts → Add remote host**. Rex handles authentication. Do not enter a URL, credentials or SSH command. Up to eight extra labels are supported. Use one label per distinct server. Network access by Rex for that host continues until removed.
-
-### Does it work outside Rex?
-
-AgentPet runs independently, but discovery requires Rex. Sessions on a monitored Rex server are visible wherever you access them. Running a supported agent directly in Terminal.app, iTerm2, Ghostty or a plain tmux session does not produce a pet. Without a Rex connection, the resting companion remains available.
+**Remote Rex hosts** are opt-in. Add up to eight trusted labels from `rex hosts` under **Rex hosts → Add remote host**. Enter only the label, never a URL or credentials. Rex handles authentication and keeps connecting until you remove the host.
 
 ### How much can the pets tell?
 
