@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
 
 @testable import PetCore
@@ -138,4 +140,23 @@ func changes() throws -> [Change] {
   #expect(
     Placement.clamp(CGPoint(x: 300, y: 800), size: size, screen: frame, snap: false)
       == CGPoint(x: -100, y: 620))
+}
+
+@Test func compatibleSheets() throws {
+  for height in [1872, 2288] {
+    let context = try #require(
+      CGContext(
+        data: nil, width: 1536, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let data = NSMutableData()
+    let destination = try #require(
+      CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+    #expect(CGImageDestinationFinalize(destination))
+    let atlas = try #require(Atlas(data: data as Data))
+    #expect(atlas.frame(.permission, 0) === atlas.frame(.question, 6))
+    #expect(atlas.frame(.failed, 0) !== atlas.frame(.failed, 6))
+    #expect(atlas.frame(.failed, 0).height == 208)
+  }
 }

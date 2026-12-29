@@ -65,8 +65,8 @@ package final class Atlas {
     else { return nil }
     if h == w / 8 * Activity.allCases.count {
       rows = Activity.allCases.count
-    } else if w == 1536 && h == 1872 {
-      rows = 9
+    } else if w == 1536 && (h == 1872 || h == 2288) {
+      rows = h / 208
     } else {
       return nil
     }
@@ -82,12 +82,12 @@ package final class Atlas {
   package func frame(_ activity: Activity, _ index: Int) -> CGImage {
     let row: Int
     let count: Int
-    if rows == 9 {
+    if rows == 9 || rows == 11 {
       // Codex pet sheets have trailing empty cells on several rows.
       switch activity {
       case .completed: (row, count) = (4, 5)
-      case .question, .permission, .auth, .blocked: (row, count) = (5, 6)
-      case .failed, .disconnected: (row, count) = (6, 8)
+      case .question, .permission, .auth, .blocked: (row, count) = (6, 6)
+      case .failed, .disconnected: (row, count) = (5, 8)
       case .starting: (row, count) = (3, 4)
       case .idle, .unknown: (row, count) = (0, 6)
       case .thinking, .reading, .planning, .compacting: (row, count) = (8, 6)

@@ -4,7 +4,7 @@ import PetCore
 @MainActor
 final class PetView: NSView, NSViewToolTipOwner {
   let sprite = CALayer()
-  let caption = NSTextField(labelWithString: "")
+  let caption = CATextLayer()
   var navigate: () -> Void = {}
   var moved: (CGPoint) -> Void = { _ in }
   var options: () -> NSMenu = { NSMenu() }
@@ -21,19 +21,20 @@ final class PetView: NSView, NSViewToolTipOwner {
     sprite.minificationFilter = .nearest
     sprite.contentsGravity = .resizeAspect
     layer?.addSublayer(sprite)
-    caption.alignment = .center
-    caption.font = .systemFont(ofSize: 11, weight: .semibold)
-    caption.textColor = .white
-    caption.wantsLayer = true
-    caption.layer?.cornerRadius = 9
-    caption.layer?.masksToBounds = true
-    addSubview(caption)
+    caption.alignmentMode = .center
+    caption.fontSize = 11
+    caption.contentsScale = 2
+    caption.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+    caption.foregroundColor = NSColor.white.cgColor
+    caption.cornerRadius = 9
+    caption.masksToBounds = true
+    layer?.addSublayer(caption)
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
   }
   required init?(coder: NSCoder) { nil }
 
-  override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func accessibilityPerformPress() -> Bool {
     navigate()
     return true
@@ -74,12 +75,13 @@ final class PetView: NSView, NSViewToolTipOwner {
     guard let window else { return }
     let state = agent?.activity ?? .idle
     let label = agent == nil ? "Resting" : state.label
-    caption.stringValue = groupCount > 0 ? "\(groupCount) · " + label : label
-    caption.layer?.backgroundColor =
+    let title = groupCount > 0 ? "\(groupCount) · " + label : label
+    caption.string = title
+    caption.backgroundColor =
       (state.priority == 5
       ? NSColor(red: 0.63, green: 0.22, blue: 0.12, alpha: 0.97)
       : state == .failed ? .systemRed : NSColor(white: 0.10, alpha: 0.88)).cgColor
-    setAccessibilityLabel((agent?.species.rawValue ?? "AgentPet") + " · " + caption.stringValue)
+    setAccessibilityLabel((agent?.species.rawValue ?? "AgentPet") + " · " + title)
     caption.isHidden = !labels
     let offset: CGFloat = labels ? 20 : 0
     let side = CGFloat(size)
@@ -165,7 +167,11 @@ final class Overlay {
       }
       return $0.pane.key < $1.pane.key
     }
-    let compact = appearance.compact || ordered.count > 24
+    let side = CGFloat(
+      ordered.map { placements[$0.pane.key]?.size ?? appearance.size }.max() ?? appearance.size)
+    let columns = max(1, Int((main.visibleFrame.width - 18) / (max(side, 130) + 6)))
+    let rows = max(1, Int((main.visibleFrame.height - 12) / (side + 26)))
+    let compact = appearance.compact || ordered.count > min(24, columns * rows)
     var selected: [(String, Agent?)] = ordered.map { ($0.pane.key, $0) }
     if ordered.isEmpty {
       selected = [("rest", nil)]

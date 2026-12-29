@@ -26,7 +26,7 @@ for arch in arm64 x86_64; do
 done
 exe="$dest/MacOS/AgentPet"
 lipo -create "${slices[@]}" -output "$exe"
-lipo -verify_arch arm64 x86_64 "$exe"
+lipo "$exe" -verify_arch arm64 x86_64
 strip -x "$exe"
 if [[ -n ${SIGN_IDENTITY:-} ]]; then
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$stage/AgentPet.app"

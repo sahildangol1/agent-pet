@@ -19,7 +19,9 @@ private struct CLI: Sendable {
   func process(_ host: String, _ args: [String]) -> Process {
     let task = Process()
     task.executableURL = executable ?? CLI.locate()
-    task.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("REX_") }
+    task.environment = ProcessInfo.processInfo.environment.filter {
+      ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "PATH", "SSH_AUTH_SOCK"].contains($0.key)
+    }
     task.arguments =
       ["--autostart=false", "--timeout", "6s"] + (host.isEmpty ? [] : ["-S", host]) + args
     task.standardError = FileHandle.nullDevice
@@ -34,7 +36,8 @@ private struct CLI: Sendable {
     guard task.executableURL != nil else { return nil }
     do {
       try task.run()
-      DispatchQueue.global().asyncAfter(deadline: .now() + 20) {
+      DispatchQueue.global().asyncAfter(deadline: .now() + 20) { [weak task] in
+        guard let task else { return }
         if task.isRunning { task.terminate() }
       }
       var data = Data()

@@ -120,7 +120,8 @@ func frame(_ rabbit: Bool, _ row: Int, _ f: Int) -> [UInt32] {
       for edge in [true, false] {
         for i in 0...16 {
           let x = 32 + side * (9 + i / 3 + (i * v * side) / 14)
-          let y = 22 - i + (side == 1 ? 3 : 0) + (sad || sleep ? i / 2 : 0)
+          let fold = max(0, -oy - 1) * i / 16
+          let y = 22 - i + fold + (side == 1 ? 3 : 0) + (sad || sleep ? i / 2 : 0)
           let w = 4 - (i > 14 ? i - 14 : 0)
           oval(x, y, w + (edge ? 1 : 0), edge ? 4 : 3, edge ? ink : i > 12 ? blue : fur)
           if !edge && i < 12 { box(x - 1, y, 3, 2, lilac) }

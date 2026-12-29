@@ -27,7 +27,9 @@ if [[ ${DMG:-1} == 1 ]]; then
     trap 'rm -rf "$stage"' EXIT
     ditto "$app" "$stage/AgentPet.app"
     ln -s /Applications "$stage/Applications"
-    hdiutil create -ov -fs HFS+ -format UDZO -volname AgentPet -srcfolder "$stage" "$output.dmg"
+    hdiutil makehybrid -hfs -hfs-volume-name AgentPet -o "$stage.dmg" "$stage"
+    hdiutil convert "$stage.dmg" -ov -format UDZO -o "$output.dmg"
+    rm -f "$stage.dmg"
     if [[ -n ${SIGN_IDENTITY:-} ]]; then
         codesign --force --timestamp --sign "$SIGN_IDENTITY" "$output.dmg"
     fi
