@@ -1,0 +1,32 @@
+# Architecture
+
+## One-way monitoring
+
+AgentPet is a Swift 6 accessory application. The local host key is the empty string. Each opt-in remote uses its Rex label. The stable key combines host, full session ID and full block ID. A pane has one companion, including when several OSC task paths are active. A command running in an agent's foreground can remain associated via the reported ancestors. Two independently running agents in different panes have distinct identities.
+
+`Monitor` owns one long-lived **Rex CLI child per host**. The CLI is an additional native process and its memory counts. Short-lived Rex calls read startup snapshots and perform user-initiated navigation. There are no agent hooks, per-pet processes, direct socket clients or pipes into agent stdin. Quitting terminates the event clients. After a hard kill, an orphaned CLI may remain until its next pipe write or server shutdown. Rex sessions and agents remain independent.
+
+The resolver checks the Rex Server app's current-version link in the user's Application Support directory, common Homebrew and local bin directories and the Rex bundle. No interactive shell runs. Rex receives separate argument strings, a small environment allowlist, null stdin and `--autostart=false`. Only remote labels enable `-S`. A changed label or two aliases of the same server can change or duplicate identities.
+
+## Discovery and reconciliation
+
+1. Start `rex events --all --json`. The [event envelope](https://www.superlogical.com/rex/docs/reference/events) wraps terminal notifications inside a session event and a block event. A background reader splits bounded lines, skips unrelated events and hands typed changes to the main actor with backpressure. The CLI can deliver unrelated private payloads. No raw events go into diagnostics, state or files.
+2. After a 350 ms subscription head start, run a fixed read-only [Rex Lua script](https://www.superlogical.com/rex/docs/reference/lua) with `rex do -e`. It uses [session.list and session.list_blocks](https://www.superlogical.com/rex/docs/reference/api), then the terminal's process and program_status methods. This requires a single extra CLI invocation for the host. No Lua runtime ships with AgentPet. No code is installed in Rex.
+3. Apply changes immediately. Replace just that server's state with its snapshot, replay up to 2,048 buffered changes and preserve timestamps of unchanged activities. On overflow discard the partial synchronization and re-read. A session or block creation requests another coalesced snapshot. The CLI has no atomic snapshot/stream boundary here. A slow subscription can miss changes in that gap. Reconnect manually if an entry appears stale.
+4. An exit or closed block removes its pane. A destroyed session removes its panes. On stream EOF, discard the host's raw state, mark existing pets disconnected, expire them after 90 seconds and retry with a 1–60 second exponential delay. Discovery errors retry while the live stream runs. Client join/leave events concern Rex viewers and do not end agents. Wake restarts discovery. No saved activity is restored.
+
+The parser recognizes exact Claude, claude-code, Codex and codex-cli identities case-insensitively. It uses [OSC 7501](https://www.superlogical.com/rex/docs/build/program-status) state and blocked kind only. Children inherit the nearest named ancestor. Clearing a path removes its subtree. Input requests outrank errors, work, completion and idle. Equal priorities within a pane break ties by path. A report replaces its previous record. Repeats leave observation time unchanged. Done and error stay visible until Rex updates, acknowledges by removal or closes the pane. A click uses [session.select and focus](https://www.superlogical.com/rex/docs/reference/cli), never an acknowledgment keystroke. Rex decides the acknowledgment policy.
+
+The code caps a line at 64 KiB, a snapshot at 2 MiB, a pane at 256 records and the whole fleet at 2,048 terminals. Larger inputs may be dropped. The integration targets the public CLI. Wire data for this Rex build has yet to be captured on an unrestricted test server. A future terminal adapter should supply `Change` values and implement its own user-initiated focus action.
+
+## Rendering
+
+AppKit creates borderless nonactivating panels on all Spaces, with a nearest-filtered sprite layer and an optional text layer. One timer drives every panel at 10 Hz, dropping to 1.25 Hz for exclusively idle, unknown and disconnected states. Hidden, paused and Reduce Motion states stop the timer. The app reuses cropped CGImages across panes. Core Animation implicit actions are disabled during updates. Positions are clamped to the display with greatest overlap. Inactive positions are pruned above 256 saved entries.
+
+## Sprite sheets
+
+Run `swift Art/Draw.swift` to regenerate the original art. Run `scripts/preview.sh` to render real NSPanel content views offscreen at 2× and check resize and key-window behavior.
+
+Import a single transparent PNG or WebP up to 4,000,000 bytes. The native layout has eight columns and 18 rows of square cells, 8–128 pixels per side. Each row has eight frames, beginning at the top left. Order is idle, starting, thinking, planning, working, reading, editing, executing, testing, compacting, question, permission, authentication, completed, failed, disconnected, unknown and general blocked. Standard sheets are 512 × 1152.
+
+The importer also accepts [Codex-style sheets](https://codexpets.org/guides/codex-pet-spritesheet-format) at 1536 × 1872 and 1536 × 2288. It uses the first nine rows with 192 × 208 cells and skips unused trailing cells. Pointer poses, manifest timing and ZIP packs are not supported. Use just the image. No third-party sheets ship here.

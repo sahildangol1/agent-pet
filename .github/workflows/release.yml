@@ -1,0 +1,59 @@
+name: Prepare release
+on:
+  workflow_dispatch:
+    inputs:
+      notarize:
+        description: Use protected Apple signing credentials
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    environment: release
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify version and tests
+        run: |
+          test "$GITHUB_REF" = "refs/tags/v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+          scripts/test.sh
+      - if: ${{ !inputs.notarize }}
+        run: scripts/package.sh
+      - if: inputs.notarize
+        name: Sign and notarize
+        env:
+          CERTIFICATE: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          SIGN_IDENTITY: ${{ secrets.SIGN_IDENTITY }}
+          PRIVATE_KEY: ${{ secrets.NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          export NOTARY_KEY="$RUNNER_TEMP/AuthKey.p8"
+          p12="$RUNNER_TEMP/identity.p12"
+          trap 'security delete-keychain "$keychain" || true; rm -f "$p12" "$NOTARY_KEY"' EXIT
+          password=$(openssl rand -hex 24)
+          printf '%s' "$CERTIFICATE" | base64 -D > "$p12"
+          printf '%s' "$PRIVATE_KEY" | base64 -D > "$NOTARY_KEY"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$p12" -P "$CERT_PASSWORD" -T /usr/bin/codesign -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          unset PRIVATE_KEY CERT_PASSWORD CERTIFICATE
+          scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgentPet-${{ github.ref_name }}
+          path: |
+            dist/*.zip
+            dist/*.dmg
+            dist/*.sha256
+            CHANGELOG.md
+          if-no-files-found: error

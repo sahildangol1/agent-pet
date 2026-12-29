@@ -1,0 +1,17 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: scripts/test.sh
+      - run: scripts/package.sh
+      - run: |
+          ditto -x -k dist/*.zip "$RUNNER_TEMP/expanded"
+          codesign --verify --strict "$RUNNER_TEMP/expanded/AgentPet.app"
+          lipo "$RUNNER_TEMP/expanded/AgentPet.app/Contents/MacOS/AgentPet" -verify_arch arm64 x86_64
