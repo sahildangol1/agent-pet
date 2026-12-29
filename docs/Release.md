@@ -1,6 +1,6 @@
 # Release procedure
 
-The version source is Info.plist. Increment the semantic version and integer build number together. Confirm ownership of the chosen bundle identifier before the first signed release. Changing it later affects preferences and login registration. Review [validation](Performance.md) and resolve licensing before public distribution.
+The version source is Info.plist. Increment the semantic version and integer build number together. Confirm ownership of the chosen bundle identifier before the first signed release. Changing it later affects preferences and login registration. Review [validation](Performance.md) before public distribution.
 
 ## Build locally
 
@@ -43,7 +43,7 @@ cd AgentPet-release
 git remote remove origin
 ```
 
-Review the proposed MIT license and art rights. Confirm the copyright owner and replace the proposal with the approved license text. Complete desktop validation, review and commit the release notes and fixes, then use GitHub CLI from a clean checkout. These commands create public resources. They assume a new repository in the signed-in user's account.
+Confirm the app includes the MIT notice. Complete desktop validation, review and commit the release notes and fixes, then use GitHub CLI from a clean checkout. These commands create public resources. They assume a new repository in the signed-in user's account.
 
 ```sh
 gh auth status

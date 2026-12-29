@@ -8,7 +8,7 @@ trap 'rm -rf "$stage"' EXIT
 dest=$stage/AgentPet.app/Contents
 mkdir -p "$dest/MacOS" "$dest/Resources"
 cp Info.plist "$dest/"
-cp Art/{Orbit,Maple}.png "$dest/Resources/"
+cp LICENSE Art/{Orbit,Maple}.png "$dest/Resources/"
 icons=$stage/AgentPet.iconset
 mkdir "$icons"
 for n in 16 32 128 256 512; do
