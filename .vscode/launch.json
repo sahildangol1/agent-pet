@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:agent-pet}",
+            "name": "Debug AgentPet",
+            "target": "AgentPet",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug AgentPet"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:agent-pet}",
+            "name": "Release AgentPet",
+            "target": "AgentPet",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release AgentPet"
+        }
+    ]
+}
