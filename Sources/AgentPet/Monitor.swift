@@ -115,9 +115,13 @@ final class Monitor {
     snapshot(host, c, task)
     DispatchQueue.global(qos: .utility).async { [weak self] in
       var lines = EventLines()
-      let handle = pipe.fileHandleForReading
-      while let chunk = try? handle.read(upToCount: 16384), !chunk.isEmpty {
-        let events = lines.parse(chunk, host: host)
+      // FileHandle.read(upToCount:) can wait for a full buffer or EOF on macOS pipes.
+      var buffer = [UInt8](repeating: 0, count: 16384)
+      while true {
+        let count = Darwin.read(pipe.fileHandleForReading.fileDescriptor, &buffer, buffer.count)
+        if count < 0 && errno == EINTR { continue }
+        guard count > 0 else { break }
+        let events = lines.parse(Data(buffer.prefix(count)), host: host)
         if !events.isEmpty {
           // Backpressure bounds queued events during bursts.
           DispatchQueue.main.sync { [weak self] in

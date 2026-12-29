@@ -18,7 +18,8 @@ func streamRestart() async throws {
         if [ ! -f started ]; then
           touch started
           head -n 3 events.jsonl
-          exec sleep 1.2
+          while [ ! -f received ]; do sleep .05; done
+          exit 0
         fi
         exec sleep 10 ;;
       do) cat startup.json ;;
@@ -42,6 +43,12 @@ func streamRestart() async throws {
   }
   monitor.start([])
   defer { monitor.stop() }
+  // Verify the first small event batch is visible before EOF, with the pipe still open.
+  for _ in 0..<60 where !permission || monitor.statuses[""] != "Connected" {
+    try await Task.sleep(for: .milliseconds(50))
+  }
+  #expect(monitor.agents.first(where: { $0.pane == local })?.activity == .permission)
+  try Data().write(to: temp.appending(path: "received"))
   for _ in 0..<100 where !recovered { try await Task.sleep(for: .milliseconds(50)) }
   #expect(permission)
   #expect(disconnected)
