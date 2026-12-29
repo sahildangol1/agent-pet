@@ -1,36 +1,48 @@
 # AgentPet
 
-Maple follows Claude Code, Orbit follows Codex, and Sprig follows Antigravity (`agy`) in Rex and Apple's Terminal. The paw menu controls the whole desktop. No account, hooks, project files or model calls.
+Desktop pets that show what your coding agents are doing, in almost any Mac terminal. Click one to jump to its agent. No account, hooks, project files or model calls.
 
 ![Four offscreen AppKit panel captures showing working, approval, completion and idle](docs/panels.png)
 
-**v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code, Codex and Antigravity in Rex 1.0.1. The local package is ad hoc signed. See [verification and performance](docs/Performance.md).
+**v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code, Codex, Antigravity and OpenCode in Rex 1.0.1. The local package is ad hoc signed. See [verification and performance](docs/Performance.md).
+
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sahildangol1/agent-pet/main/scripts/install.sh | bash
+```
+
+Run it again to update. Your settings are kept.
+
+It installs the latest release after checking its checksum. Until a release is published it builds from source, which needs Xcode 16 or later, or its command line tools (`xcode-select --install`). Without write access to Applications it uses the Applications folder in your home.
+
+## Supported agents
+
+| Agent | Command | Pet |
+|---|---|---|
+| Claude Code | `claude` | Maple |
+| Codex | `codex` | Orbit |
+| Antigravity | `agy` | Sprig |
+| OpenCode | `opencode` | Onyx |
+
+You can swap pets or load your own under **Appearance** in the paw menu.
 
 ## Supported terminals
 
-AgentPet is a separate Mac app, but it only sees agents in these terminals:
+| Terminal | Live status | Click opens |
+|---|---|---|
+| Rex (tested with 1.0.1) | Working, input needed, done, failed | Session and pane |
+| Apple Terminal, iTerm2, Ghostty 1.4+ | No, shows **No status** | Exact tab |
+| Warp, kitty, WezTerm, Alacritty, VS Code, Cursor, Zed, JetBrains and other apps that run a shell | No, shows **No status** | The app |
+| tmux, screen, zellij | No, shows **No status** | The tab attached to it, when there is exactly one |
 
-| Terminal | Pet appears | Live status | Click opens |
-|---|---|---|---|
-| Rex (tested with 1.0.1) | Yes | Working, input needed, done, failed | Session and pane |
-| Apple Terminal | Yes | No, shows **No status** | Window and tab |
-| iTerm2, Ghostty, tmux, others | No | No | No |
+There is no fixed list: a pet appears for any Mac app with a supported agent in one of its terminals. Agents running on another machine over SSH are not seen. The iTerm2, Ghostty and other third-party rows follow each app's documented behavior and have not been run live. See [verification](docs/Performance.md).
 
-Rex is optional if you only use Apple Terminal.
+## Use
 
-## Install and use
-
-1. Install Xcode 16 or later, or its command line tools (`xcode-select --install`). Then run:
-
-   ```sh
-   git clone https://github.com/sahildangol1/agent-pet.git
-   cd agent-pet
-   scripts/install.sh
-   ```
-
-2. Maple rests on your desktop until an agent starts. **To update later**, run `git pull && scripts/install.sh` in the same folder. Your settings are kept.
-3. Run `claude`, `codex` or `agy` in a supported terminal. A pet appears within a few seconds and leaves when the agent exits. No agent or terminal settings to change.
-4. Click a pet to jump to its exact tab. For Rex, first turn on **Remote Control** in Rex → Settings → General. It is off by default and lets programs connected to your Rex server control the Rex app. For Apple Terminal, macOS asks once for permission. If you declined, allow it under System Settings → Privacy & Security → Automation.
+1. Maple rests on your desktop until an agent starts.
+2. Start an agent. A pet appears within a few seconds and leaves when the agent exits. No agent or terminal settings to change.
+3. Click a pet to jump to it. For Rex, first turn on **Remote Control** in Rex → Settings → General. It is off by default and lets programs connected to your Rex server control the Rex app. For Apple Terminal, iTerm2 and Ghostty, macOS asks once for permission. If you declined, allow it under System Settings → Privacy & Security → Automation.
 
 | To | Do this |
 |---|---|
@@ -54,7 +66,7 @@ Rex can report idle, working, input needed, completed and failed. It can disting
 
 ### Appearance and migration
 
-Activity appears in a pixel speech bubble above each pet. Under **Appearance**, toggle **Activity labels** to hide routine bubbles. Input requests, failures and the compact summary stay visible. Use **Appearance** to switch each agent between Maple, Orbit, Sprig and one imported sheet. Load a transparent PNG or WebP, then assign **Custom**. Export/import a JSON file to transfer global size, captions, snap, translucency, character choices, grouping and any embedded sheet. This excludes machine layout, Rex hosts, live activity and login consent. Only share art you have permission to distribute. Export includes the original image bytes and any embedded metadata. [Atlas specification](docs/Architecture.md#sprite-sheets)
+Activity appears in a pixel speech bubble above each pet. Under **Appearance**, toggle **Activity labels** to hide routine bubbles. Input requests, failures and the compact summary stay visible. Use **Appearance** to switch each agent between Maple, Orbit, Sprig, Onyx and one imported sheet. Load a transparent PNG or WebP, then assign **Custom**. Export/import a JSON file to transfer global size, captions, snap, translucency, character choices, grouping and any embedded sheet. This excludes machine layout, Rex hosts, live activity and login consent. Only share art you have permission to distribute. Export includes the original image bytes and any embedded metadata. [Atlas specification](docs/Architecture.md#sprite-sheets)
 
 ## Build on a Mac
 
@@ -67,11 +79,11 @@ open dist/AgentPet.app
 scripts/package.sh
 ```
 
-Use the bundle for running the app. A bare SwiftPM executable has no packaged art. `scripts/install.sh` builds, quits a running AgentPet, installs or replaces it in Applications and opens it. Pass `"$HOME/Applications"` for a user-only install. [Build and release instructions](docs/Release.md)
+Use the bundle for running the app. A bare SwiftPM executable has no packaged art. From a checkout, `scripts/install.sh` builds for this Mac's processor, quits a running AgentPet, installs or replaces it in Applications and opens it. Pass a folder to install elsewhere. [Build and release instructions](docs/Release.md)
 
 ## Update or remove
 
-Run `git pull && scripts/install.sh`. Preferences survive and sessions are rediscovered. Check **Launch at login** afterwards. There is no background updater.
+Run the install command again, or `git pull && scripts/install.sh` in a checkout. Preferences survive and sessions are rediscovered. Check **Launch at login** afterwards. There is no background updater.
 
 For removal, turn off **Launch at login**, quit and move the app to Trash. If macOS shows a pending login request, remove it under System Settings → General → Login Items & Extensions. To remove stored appearance, positions and remote labels too, delete `~/Library/Application Support/AgentPet` and run `defaults delete app.agentpet.AgentPet`. Exported files remain wherever you saved them.
 

@@ -2,13 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app=dist/AgentPet.app
+archs=${ARCHS:-arm64 x86_64}
 mkdir -p dist .build
 stage=$(mktemp -d .build/stage.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 dest=$stage/AgentPet.app/Contents
 mkdir -p "$dest/MacOS" "$dest/Resources"
 cp Info.plist "$dest/"
-cp LICENSE Art/{Orbit,Maple,Sprig}.png "$dest/Resources/"
+cp LICENSE Art/{Maple,Orbit,Sprig,Onyx}.png "$dest/Resources/"
 icons=$stage/AgentPet.iconset
 mkdir "$icons"
 for n in 16 32 128 256 512; do
@@ -17,7 +18,7 @@ for n in 16 32 128 256 512; do
 done
 swift Tools/Icon.swift "$icons" "$dest/Resources/AgentPet.icns"
 slices=()
-for arch in arm64 x86_64; do
+for arch in $archs; do
     args=(-c release --triple "$arch-apple-macosx" --product AgentPet)
     if [[ ${LOCAL_SANDBOX:-0} == 1 ]]; then args+=(--disable-sandbox --manifest-cache none); fi
     swift build "${args[@]}"
@@ -26,7 +27,7 @@ for arch in arm64 x86_64; do
 done
 exe="$dest/MacOS/AgentPet"
 lipo -create "${slices[@]}" -output "$exe"
-lipo "$exe" -verify_arch arm64 x86_64
+lipo "$exe" -verify_arch $archs
 strip -x "$exe"
 if [[ -n ${SIGN_IDENTITY:-} ]]; then
     codesign --force --options runtime --entitlements AgentPet.entitlements --timestamp --sign "$SIGN_IDENTITY" "$stage/AgentPet.app"

@@ -9,8 +9,9 @@ let bitmap = CGContext(
   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 bitmap.interpolationQuality = .none
 bitmap.scaleBy(x: 2, y: 2)
-let atlases = try ["Maple", "Orbit", "Sprig"].map {
-  try Atlas(data: Data(contentsOf: URL(fileURLWithPath: "Art/" + $0 + ".png")))!
+let atlases = try Species.allCases.map {
+  try Atlas(
+    data: Data(contentsOf: URL(fileURLWithPath: "Art/" + Appearance()[$0].rawValue + ".png")))!
 }
 for (i, state) in [Activity.working, .permission, .completed, .idle].enumerated() {
   let panel = NSPanel(
@@ -22,9 +23,9 @@ for (i, state) in [Activity.working, .permission, .completed, .idle].enumerated(
   panel.contentView = view
   view.agent = Agent(
     Pane(host: "", session: "session:test", block: i == 0 ? "block:52a3" : "block:8ec1"),
-    Species.allCases[i % 3],
+    Species.allCases[i],
     state)
-  view.atlas = atlases[i % 3]
+  view.atlas = atlases[i]
   CATransaction.begin()
   CATransaction.setDisableActions(true)
   view.configure(size: 192, labels: false, dim: false, position: .zero)

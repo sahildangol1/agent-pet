@@ -3,9 +3,9 @@ import PetCore
 
 struct CLI: Sendable {
   let executable: URL?
-  func select(_ pane: Pane) -> Bool { selectResult(pane) == nil }
-  func selectResult(_ pane: Pane) -> String? {
-    let lookup = runDetailed(
+  // Returns the reason for a failure.
+  func select(_ pane: Pane) -> String? {
+    let lookup = run(
       pane.host,
       [
         "do", "-e", Rex.destinationScript,
@@ -15,14 +15,14 @@ struct CLI: Sendable {
       return lookup.error ?? "Check that one Mac Rex client is connected and the pane still exists."
     }
     // Focus alone changes the server but not the tab Rex shows. This needs Remote Control in Rex.
-    let chosen = runDetailed(
+    let chosen = run(
       pane.host,
       [
         "-C", target.client, "do", "session.select",
         "session_id=" + pane.session, "window_id=" + target.window,
       ])
     if chosen.data == nil { return chosen.error ?? "Check that Remote Control is enabled in Rex." }
-    let focused = runDetailed(
+    let focused = run(
       pane.host, ["focus", "-s", pane.session, "-w", target.window, pane.block])
     return focused.data == nil ? (focused.error ?? "Could not focus the pane.") : nil
   }
@@ -52,41 +52,29 @@ struct CLI: Sendable {
     return task
   }
 
-  func run(_ host: String, _ args: [String]) -> Data? {
-    runDetailed(host, args, captureError: false).data
-  }
-
   private final class ErrorBuffer: @unchecked Sendable {
     // Written solely by the stderr reader before errGroup.wait() completes.
     var data = Data()
   }
 
-  private func runDetailed(_ host: String, _ args: [String], captureError: Bool = true) -> (
-    data: Data?, error: String?
-  ) {
+  func run(_ host: String, _ args: [String]) -> (data: Data?, error: String?) {
     let task = process(host, args)
     let pipe = Pipe()
-    let errPipe = captureError ? Pipe() : nil
+    let errPipe = Pipe()
     task.standardOutput = pipe
-    if let errPipe { task.standardError = errPipe }
+    task.standardError = errPipe
     guard task.executableURL != nil else { return (nil, "Rex CLI not found.") }
     let errorBuffer = ErrorBuffer()
     let errGroup = DispatchGroup()
     do {
       try task.run()
-      if let errPipe {
-        errGroup.enter()
-        DispatchQueue.global(qos: .utility).async {
-          defer { errGroup.leave() }
-          var buf = [UInt8](repeating: 0, count: 1024)
-          while true {
-            let n = Darwin.read(errPipe.fileHandleForReading.fileDescriptor, &buf, buf.count)
-            if n < 0 && errno == EINTR { continue }
-            guard n > 0 else { break }
-            if errorBuffer.data.count < 1024 {
-              errorBuffer.data.append(contentsOf: buf.prefix(min(n, 1024 - errorBuffer.data.count)))
-            }
-          }
+      DispatchQueue.global(qos: .utility).async(group: errGroup) {
+        var buf = [UInt8](repeating: 0, count: 1024)
+        while true {
+          let n = Darwin.read(errPipe.fileHandleForReading.fileDescriptor, &buf, buf.count)
+          if n < 0 && errno == EINTR { continue }
+          guard n > 0 else { break }
+          errorBuffer.data.append(contentsOf: buf.prefix(min(n, 1024 - errorBuffer.data.count)))
         }
       }
       DispatchQueue.global().asyncAfter(deadline: .now() + 20) { [weak task] in
@@ -147,7 +135,7 @@ final class Monitor {
 
   func stop() {
     terminal?.cancel()
-    fleet.clear(TerminalApp.host)
+    fleet.clear(Terminals.host)
     for (host, c) in connections {
       c.work?.cancel()
       c.cleanup?.cancel()
@@ -168,21 +156,29 @@ final class Monitor {
     if scanTerminals {
       terminal = Task { [weak self] in
         while !Task.isCancelled {
-          self?.scanTerminal()
+          self?.scan()
           try? await Task.sleep(for: .seconds(2), tolerance: .milliseconds(500))
         }
       }
     }
   }
 
-  private func scanTerminal() {
-    let app = NSRunningApplication.runningApplications(withBundleIdentifier: TerminalApp.bundle)
-      .first
-    guard let rows = app.map({ TerminalApp.snapshot(under: $0.processIdentifier) }) ?? [] else {
-      return
+  private static func apps() -> [pid_t: Terminals.App] {
+    var apps = [pid_t: Terminals.App]()
+    for app in NSWorkspace.shared.runningApplications {
+      // Skip helpers nested inside another app, such as VS Code's. Rex reports its own panes.
+      guard let bundle = app.bundleIdentifier, !bundle.hasPrefix("com.superlogical."),
+        let path = app.bundleURL?.path, path.hasSuffix(".app"), !path.contains(".app/")
+      else { continue }
+      apps[app.processIdentifier] = .init(bundle: bundle, name: app.localizedName ?? bundle)
     }
+    return apps
+  }
+
+  private func scan() {
+    guard let rows = Terminals.snapshot(Self.apps) else { return }
     let old = fleet.agents
-    fleet.synchronize(host: TerminalApp.host, snapshot: rows, pending: [])
+    fleet.synchronize(host: Terminals.host, snapshot: rows, pending: [])
     if fleet.agents != old { changed() }
   }
 
@@ -264,7 +260,7 @@ final class Monitor {
       try? await Task.sleep(for: .milliseconds(350))
       guard !Task.isCancelled else { return }
       let rows = await Task.detached(priority: .utility) {
-        cli.run(host, ["do", "-e", Rex.snapshotScript, "--json"]).flatMap {
+        cli.run(host, ["do", "-e", Rex.snapshotScript, "--json"]).data.flatMap {
           Rex.snapshot($0, host: host)
         }
       }.value
@@ -314,33 +310,51 @@ final class Monitor {
     }
   }
 
-  func navigate(_ pane: Pane, failed: @escaping @MainActor (String?) -> Void) {
+  func navigate(_ pane: Pane, failed: @escaping @MainActor (String) -> Void) {
     guard let agent = fleet.agents[pane], agent.activity != .disconnected else { return }
-    if pane.host == TerminalApp.host {
-      if !TerminalApp.select(pane) { failed(nil) }
+    if pane.host == Terminals.host {
+      guard let target = Terminals.locate(pane, apps: Self.apps()),
+        let app = NSRunningApplication(processIdentifier: target.app)
+      else {
+        failed(
+          "Check that the tab still exists. An agent in tmux, screen or zellij needs exactly one attached tab."
+        )
+        return
+      }
+      if Terminals.select(target) {
+        Task { await activate(app, failed) }
+      } else {
+        failed(
+          "Allow AgentPet to control \(app.localizedName ?? pane.source) under System Settings → Privacy & Security → Automation."
+        )
+      }
       return
     }
     let cli = self.cli
     Task {
-      if let error = await Task.detached(operation: { cli.selectResult(pane) }).value {
+      if let error = await Task.detached(operation: { cli.select(pane) }).value {
         failed(error)
         return
       }
       guard
         let app = NSRunningApplication.runningApplications(
           withBundleIdentifier: "com.superlogical.rex"
-        ).first, let url = app.bundleURL
+        ).first
       else {
         failed("Rex app is not running.")
         return
       }
-      NSApp.yieldActivation(to: app)
-      let config = NSWorkspace.OpenConfiguration()
-      config.activates = true
-      config.createsNewApplicationInstance = false
-      do {
-        _ = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
-      } catch { failed("Could not activate Rex.") }
+      await activate(app, failed)
     }
+  }
+
+  private func activate(_ app: NSRunningApplication, _ failed: @MainActor (String) -> Void) async {
+    NSApp.yieldActivation(to: app)
+    let config = NSWorkspace.OpenConfiguration()
+    config.createsNewApplicationInstance = false
+    do {
+      guard let url = app.bundleURL else { throw CocoaError(.fileNoSuchFile) }
+      _ = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
+    } catch { failed("Could not activate \(app.localizedName ?? "the app").") }
   }
 }

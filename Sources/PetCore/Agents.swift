@@ -4,6 +4,7 @@ package enum Species: String, Codable, CaseIterable, Sendable {
   case claude = "Claude Code"
   case codex = "Codex"
   case antigravity = "Antigravity"
+  case opencode = "OpenCode"
 
   package var displayName: String { self == .claude ? "Claude" : rawValue }
 
@@ -12,6 +13,8 @@ package enum Species: String, Codable, CaseIterable, Sendable {
     case "claude", "claude-code": self = .claude
     case "codex", "codex-cli": self = .codex
     case "agy", "antigravity": self = .antigravity
+    // The npm package names its Mac binary opencode.exe.
+    case "opencode", "opencode.exe": self = .opencode
     default: return nil
     }
   }
@@ -69,6 +72,9 @@ package struct Pane: Hashable, Sendable {
     self.block = block
   }
   package var key: String { [host, session, block].joined(separator: "/") }
+  package var source: String {
+    host == Terminals.host ? session : host.isEmpty ? "Local" : host
+  }
 }
 
 package struct Agent: Equatable, Sendable {

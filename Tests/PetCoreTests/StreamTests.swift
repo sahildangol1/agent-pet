@@ -3,12 +3,18 @@ import Testing
 
 @testable import AgentPet
 
+// A disposable folder holding a stand-in Rex CLI.
+func fakeRex(_ script: String) throws -> URL {
+  let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+  let cli = folder.appending(path: "rex")
+  try script.write(to: cli, atomically: true, encoding: .utf8)
+  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: cli.path)
+  return folder
+}
+
 @Test @MainActor
 func streamRestart() async throws {
-  let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-  try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)
-  defer { try? FileManager.default.removeItem(at: temp) }
-  let cli = temp.appending(path: "rex")
   let script = #"""
     #!/bin/sh
     cd "$(dirname "$0")" || exit 2
@@ -26,12 +32,12 @@ func streamRestart() async throws {
       *) exit 1 ;;
     esac
     """#
-  try script.write(to: cli, atomically: true, encoding: .utf8)
-  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: cli.path)
+  let temp = try fakeRex(script)
+  defer { try? FileManager.default.removeItem(at: temp) }
   for file in ["events.jsonl", "startup.json"] {
     try fixture(file).write(to: temp.appending(path: file))
   }
-  let monitor = Monitor(executable: cli, scanTerminals: false)
+  let monitor = Monitor(executable: temp.appending(path: "rex"), scanTerminals: false)
   var permission = false
   var disconnected = false
   var recovered = false
@@ -59,10 +65,6 @@ func streamRestart() async throws {
 }
 
 @Test func clickSelectsOnlyTheTargetSessionAndPane() throws {
-  let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
-  defer { try? FileManager.default.removeItem(at: dir) }
-  let path = dir.appending(path: "rex")
   let script = #"""
     #!/bin/sh
     cd "$(dirname "$0")" || exit 1
@@ -74,9 +76,9 @@ func streamRestart() async throws {
       echo "$*" >> calls
     fi
     """#
-  try script.write(to: path, atomically: true, encoding: .utf8)
-  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
-  #expect(CLI(executable: path).select(local))
+  let dir = try fakeRex(script)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  #expect(CLI(executable: dir.appending(path: "rex")).select(local) == nil)
   let calls = try String(contentsOf: dir.appending(path: "calls"), encoding: .utf8)
   #expect(
     calls
@@ -90,10 +92,6 @@ func streamRestart() async throws {
 }
 
 @Test func clickSurfacesRexError() throws {
-  let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
-  defer { try? FileManager.default.removeItem(at: dir) }
-  let path = dir.appending(path: "rex")
   let script = #"""
     #!/bin/sh
     shift 3
@@ -104,7 +102,9 @@ func streamRestart() async throws {
       exit 1
     fi
     """#
-  try script.write(to: path, atomically: true, encoding: .utf8)
-  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
-  #expect(CLI(executable: path).selectResult(local) == "Error: Remote Control is disabled")
+  let dir = try fakeRex(script)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  #expect(
+    CLI(executable: dir.appending(path: "rex")).select(local) == "Error: Remote Control is disabled"
+  )
 }

@@ -60,18 +60,23 @@ enum Pet: String, CaseIterable {
   case maple = "Maple"
   case orbit = "Orbit"
   case sprig = "Sprig"
+  case onyx = "Onyx"
 }
 func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
   let rabbit = pet == .orbit
   let newt = pet == .sprig
+  let cat = pet == .onyx
   pixels = .init(repeating: 0, count: 4096)
   ox = 0
   oy = 0
-  let fur = newt ? 0x78e6c4 : rabbit ? 0xc3e3ff : 0xf47a35
-  let shade = newt ? 0x2aa6a3 : rabbit ? 0x808fe0 : 0xa63837
-  let glow = newt ? 0xb6ffe2 : rabbit ? 0xf1feff : 0xffae48
-  let dark = newt ? pine : rabbit ? blue : plum
-  let bib = newt ? coral : rabbit ? lilac : 0x1ab89f
+  let (fur, shade, glow, dark, bib) =
+    switch pet {
+    case .maple: (0xf47a35, 0xa63837, 0xffae48, plum, 0x1ab89f)
+    case .orbit: (0xc3e3ff, 0x808fe0, 0xf1feff, blue, lilac)
+    case .sprig: (0x78e6c4, 0x2aa6a3, 0xb6ffe2, pine, coral)
+    case .onyx: (0x77738f, 0x4d4966, 0xa5a1bb, 0x3a3552, sky)
+    }
+  let muzzle = rabbit || cat ? white : cream
   let v = wave[f]
   let hop = [0, 1, 4, 7, 8, 5, 2, 0][f]
   let yay = row == 13
@@ -90,6 +95,14 @@ func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
   } else if rabbit {
     bean(16, 49 + v, 6, 6, shade)
     oval(15, 47 + v, 5, 4, glow)
+  } else if cat {
+    for edge in [true, false] {
+      for i in 0...16 {
+        let x = 20 - i * 3 / 4 + (i > 11 ? (i - 11) * 2 : 0) + v * i / 16
+        let r = edge ? 3 : 2
+        oval(x, 54 - i * 7 / 4, r, r, edge ? ink : i > 12 ? white : fur)
+      }
+    }
   } else {
     for edge in [true, false] {
       for i in 0...14 {
@@ -106,7 +119,7 @@ func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
   }
   bean(32, 46, 12, 11, dark)
   oval(32, 44, 10, 10, fur)
-  oval(33, 47, 7, 8, rabbit ? white : cream)
+  oval(33, 47, 7, 8, muzzle)
   for side in [-1, 1] {
     bean(32 + side * 9, 55, 5, 3, dark)
     box(30 + side * 9, 54, 4, 2, shade)
@@ -165,7 +178,7 @@ func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
     let x = 32 + side * 13
     bean(x, 33, 6, 5, shade)
     oval(x - side, 31, 7, 6, fur)
-    oval(x, 34, 6, 4, rabbit ? white : cream)
+    oval(x, 34, 6, 4, muzzle)
     box(x + side * 5 - 1, 31, 3, 2, fur)
     if pet == .maple {
       oval(32 + side * 9, 30, 6, 6, plum)
@@ -173,8 +186,8 @@ func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
       box(31 + side * 16, 27, 3, 2, shade)
     }
   }
-  oval(32, 36, 12, 5, rabbit ? white : cream)
-  oval(32, 33, 6, 4, rabbit ? white : cream)
+  oval(32, 36, 12, 5, muzzle)
+  oval(32, 33, 6, 4, muzzle)
   if newt {
     let fold = max(0, -oy - 3)
     oy += fold
@@ -193,6 +206,12 @@ func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
     spark(42, 20, blue, 4)
     spark(42, 20, mint, 3)
     oval(25, 19, 3, 1, white)
+  } else if cat {
+    // White blaze and whiskers
+    for i in 0...7 { box(32 - i / 3, 16 + i, 1 + i / 3 * 2, 1, white) }
+    for side in [-1, 1] {
+      for y in [33, 36] { box(32 + side * 18 - 2, y, 5, 1, ink) }
+    }
   } else {
     box(29, 15, 3, 5, shade)
     box(34, 15, 2, 4, shade)
@@ -213,7 +232,7 @@ func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
       let dx = row == 5 || row == 2 ? v / 2 : 0
       let y = typing || row == 5 || sad ? 31 : 29
       oval(x + dx, y, 3, ask ? 5 : 4, ink)
-      box(x - 1 + dx, y + 1, 3, 2, rabbit ? 0x3488ba : 0xb65738)
+      box(x - 1 + dx, y + 1, 3, 2, rabbit ? 0x3488ba : cat ? 0xd99a1c : 0xb65738)
       box(x - 2 + dx, y - 2, 2, 2, white)
       box(x + 1 + dx, y, 1, 1, white)
       if ask || sad {

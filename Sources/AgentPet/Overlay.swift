@@ -83,8 +83,10 @@ final class PetView: NSView, NSViewToolTipOwner {
     let seconds = Int(max(0, -a.since.timeIntervalSinceNow))
     let time = seconds < 60 ? "\(seconds)s" : "\(seconds/60)m"
     return [
-      a.species.rawValue + " · " + (p.host.isEmpty ? "Local" : p.host),
-      a.project, "\(a.activity.label) · \(time)", "\(p.session.suffix(6)) / \(p.block.suffix(6))",
+      a.species.rawValue + " · " + p.source,
+      a.project, "\(a.activity.label) · \(time)",
+      p.host == Terminals.host
+        ? "tty" + p.block : "\(p.session.suffix(6)) / \(p.block.suffix(6))",
     ].compactMap { $0 }.joined(separator: "\n")
   }
 

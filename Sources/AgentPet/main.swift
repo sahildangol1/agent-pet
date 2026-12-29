@@ -124,16 +124,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc private func display() { overlay.refresh() }
 
   private func navigate(_ pane: Pane) {
-    monitor.navigate(pane) { [weak self] detail in
-      if pane.host == TerminalApp.host {
-        self?.warn(
-          "Couldn’t select the Terminal tab. Allow AgentPet to control Terminal under System Settings → Privacy & Security → Automation and check that the tab still exists."
-        )
-      } else {
-        let reason =
-          detail ?? "Check that one Mac Rex client is connected and the pane still exists."
-        self?.warn("Couldn’t select the pane. \(reason)")
-      }
+    monitor.navigate(pane) { [weak self] reason in self?.warn("Couldn’t open the agent. \(reason)")
     }
   }
   private func warn(_ message: String) {
@@ -190,7 +181,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       for agent in monitor.agents.sorted(by: { $0.activity.priority > $1.activity.priority }) {
         let p = agent.pane
         let title = [
-          agent.species.rawValue, agent.project, p.host.isEmpty ? nil : p.host,
+          agent.species.rawValue, agent.project, p.host.isEmpty ? nil : p.source,
           String(p.block.suffix(6)), agent.activity.label,
         ].compactMap { $0 }.joined(separator: " · ")
         list.entry(title) { [self] in navigate(p) }

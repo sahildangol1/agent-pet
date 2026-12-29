@@ -12,6 +12,6 @@
 <key>LSUIElement</key><true/>
 <key>LSMultipleInstancesProhibited</key><true/>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleEventsUsageDescription</key><string>Clicking a pet selects its Terminal tab.</string>
+<key>NSAppleEventsUsageDescription</key><string>Clicking a pet selects its terminal tab.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

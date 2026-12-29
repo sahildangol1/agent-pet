@@ -109,12 +109,14 @@ package enum Rex {
     let ids: [String]?
     let foreground: ProcessInfo?
     let ancestors: [ProcessInfo]?
-    func process(_ p: Pane) -> Change {
-      let species =
-        Species(program: foreground?.name)
-        ?? ancestors?.lazy.compactMap { Species(program: $0.name) }.first
-      return .process(p, species, project(foreground?.cwd))
-    }
+  }
+  private static func process(_ p: Pane, _ foreground: ProcessInfo?, _ ancestors: [ProcessInfo]?)
+    -> Change
+  {
+    let species =
+      Species(program: foreground?.name)
+      ?? ancestors?.lazy.compactMap { Species(program: $0.name) }.first
+    return .process(p, species, project(foreground?.cwd))
   }
   private struct Envelope: Decodable {
     let type: String
@@ -139,7 +141,7 @@ package enum Rex {
     let body = event.payload.payload
     switch event.payload.name {
     case "child_exited": return .exited(p)
-    case "process_changed": return body?.process(p)
+    case "process_changed": return body.map { process(p, $0.foreground, $0.ancestors) }
     case "pwd_changed": return project(body?.pwd).map { .project(p, $0) }
     case "program_status_changed": return body?.record?.change(p, key: body?.id)
     case "program_status_removed":
@@ -209,10 +211,7 @@ package enum Rex {
     var changes = [Change]()
     for row in result.rows where valid(row.session, "session") && valid(row.block, "block") {
       let p = Pane(host: host, session: row.session, block: row.block)
-      let species =
-        Species(program: row.foreground?.name)
-        ?? row.ancestors?.lazy.compactMap { Species(program: $0.name) }.first
-      changes.append(.process(p, species, project(row.foreground?.cwd)))
+      changes.append(process(p, row.foreground, row.ancestors))
       for record in row.records ?? [] {
         if let change = record.change(p, key: nil) { changes.append(change) }
       }

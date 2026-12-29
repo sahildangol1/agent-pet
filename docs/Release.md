@@ -13,7 +13,7 @@ scripts/desktop-smoke.sh
 (cd dist && shasum -a 256 -c AgentPet-v0.1.0-universal-dev.sha256)
 ```
 
-Packaging compiles each CPU target with SwiftPM release optimization, joins the slices with lipo, copies both PNGs, builds the icon, strips symbols and signs. It produces a development ZIP and compressed HFS+ DMG with an Applications link, plus SHA-256 checksums. Use `DMG=0 scripts/package.sh` for ZIP only. A consistent command sequence is provided. SDK differences, signatures, timestamps and disk image metadata prevent a byte-for-byte guarantee.
+Packaging compiles each CPU target with SwiftPM release optimization, joins the slices with lipo, copies the character PNGs, builds the icon, strips symbols and signs. It produces a development ZIP and compressed HFS+ DMG with an Applications link, plus SHA-256 checksums. Use `DMG=0 scripts/package.sh` for ZIP only. A consistent command sequence is provided. SDK differences, signatures, timestamps and disk image metadata prevent a byte-for-byte guarantee.
 
 By default the signature is ad hoc. There is no Apple trust chain or notarization. GitHub CI builds development artifacts for checks. The manually dispatched release workflow only produces downloadable workflow artifacts and has read-only repository permissions.
 
@@ -68,5 +68,7 @@ gh release create v0.1.0 --verify-tag --draft --title 'AgentPet v0.1.0' \
   --notes-file CHANGELOG.md dist/release/*.zip dist/release/*.dmg dist/release/*.sha256
 gh release edit v0.1.0 --draft=false
 ```
+
+`scripts/install.sh` downloads the ZIP and `.sha256` of the latest published release, so keep those asset names and the `v` tag prefix.
 
 For a future Homebrew tap, create `Casks/agentpet.rb` with the verified notarized DMG URL and SHA-256, a macOS Sequoia minimum, the AgentPet.app artifact and optional zap entries for its preferences and Application Support. Test installation, upgrade, login removal and uninstall on clean machines before announcing a cask.

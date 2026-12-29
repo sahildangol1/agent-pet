@@ -115,7 +115,7 @@ func changes() throws -> [Change] {
   for _ in 0..<3 { root.deleteLastPathComponent() }
   #expect(Atlas(data: Data()) == nil)
   #expect(Atlas(data: try Data(contentsOf: root.appending(path: "Art/Icon.png"))) == nil)
-  for name in ["Maple", "Orbit", "Sprig"] {
+  for name in Character.allCases.filter({ $0 != .custom }).map(\.rawValue) {
     let data = try Data(contentsOf: root.appending(path: "Art/" + name + ".png"))
     let atlas = try #require(Atlas(data: data))
     for state in Activity.allCases {
@@ -182,9 +182,11 @@ func changes() throws -> [Change] {
   #expect(fleet.agents[local] == nil)
 }
 
-@Test func antigravityIdentity() throws {
-  for name in ["agy", "antigravity", "gemini", "gemini-cli"] {
-    let supported = name == "agy" || name == "antigravity"
+@Test func programIdentity() throws {
+  for (name, species) in [
+    ("agy", Species.antigravity), ("antigravity", .antigravity), ("opencode", .opencode),
+    ("opencode.exe", .opencode), ("gemini", nil), ("gemini-cli", nil),
+  ] {
     let data = Data(
       """
       {"count":2,"rows":[
@@ -193,16 +195,23 @@ func changes() throws -> [Change] {
       """.utf8)
     var fleet = Fleet()
     fleet.synchronize(host: "", snapshot: try #require(Rex.snapshot(data, host: "")), pending: [])
-    #expect(fleet.agents.count == (supported ? 2 : 0))
-    if supported {
-      #expect(fleet.agents[local]?.species == .antigravity)
-      #expect(
-        fleet.agents.values.contains { $0.species == .antigravity && $0.activity == .completed })
+    #expect(fleet.agents.count == (species == nil ? 0 : 2))
+    if let species {
+      #expect(fleet.agents[local]?.species == species)
+      #expect(fleet.agents.values.contains { $0.species == species && $0.activity == .completed })
     }
   }
-  var looks = try #require(Appearance.load(try JSONEncoder().encode(Appearance())))
-  #expect(looks[.antigravity] == .sprig)
-  looks[.antigravity] = .orbit
+}
+
+@Test func olderAppearanceStillLoads() throws {
+  let old = Data(
+    #"{"claude":"Maple","codex":"Orbit","size":128,"compact":false,"captions":true,"snap":true,"dim":false}"#
+      .utf8)
+  var looks = try #require(Appearance.load(old))
+  for (species, character) in [(Species.antigravity, Character.sprig), (.opencode, .onyx)] {
+    #expect(looks[species] == character)
+    looks[species] = .orbit
+  }
   #expect(Appearance.load(try JSONEncoder().encode(looks)) == looks)
 }
 
@@ -227,20 +236,56 @@ func changes() throws -> [Change] {
 @Test func terminalProcesses() {
   func row(
     _ pid: Int32, _ parent: Int32, _ name: String, foreground: Bool = true
-  ) -> TerminalApp.Row {
-    .init(pid: pid, parent: parent, foreground: foreground, tty: 1, name: name)
+  ) -> Terminals.Row {
+    .init(pid: pid, parent: parent, foreground: foreground, tty: pid, name: name)
   }
-  let rows = [
+  let apps: [Int32: Terminals.App] = [
+    10: .init(bundle: "com.apple.Terminal", name: "Terminal"),
+    40: .init(bundle: "com.microsoft.VSCode", name: "Code"),
+    50: .init(bundle: "com.googlecode.iterm2", name: "iTerm2"),
+  ]
+  var rows = [
     row(10, 1, "Terminal"), row(11, 10, "login"), row(12, 11, "zsh"),
     row(13, 12, "claude"), row(14, 13, "zsh"), row(15, 14, "codex"),
     row(16, 12, "codex", foreground: false),
-    row(17, 12, "agy"), row(18, 12, "vim"), row(20, 1, "rex"), row(21, 20, "claude"),
+    row(17, 12, "agy"), row(18, 12, "vim"),
+    // Rex started from a Terminal tab still reports its own panes.
+    row(20, 12, "rex"), row(21, 20, "claude"),
     row(30, 31, "claude"), row(31, 30, "zsh"),
+    row(40, 1, "Electron"), row(41, 40, "Code Helper"), row(42, 41, "opencode"),
+    row(51, 1, "iTermServer-3.6."), row(52, 51, "opencode.exe"),
+    row(60, 1, "tmux"), row(61, 60, "zsh"), row(62, 61, "claude"),
+    row(63, 12, "tmux"),
   ]
-  #expect(TerminalApp.leaders(rows, under: 10).map(\.pid) == [13, 17])
-  #expect(TerminalApp.leaders(rows, under: 99).isEmpty)
-  #expect(TerminalApp.block("ttys001") == "s001")
-  #expect(TerminalApp.block("console") == nil)
-  #expect(TerminalApp.block("ttys0\" & x") == nil)
-  #expect(!Rex.validHost(TerminalApp.host))
+  let found = Terminals.leaders(rows, apps: apps)
+  #expect(found.map(\.row.pid) == [13, 17, 42, 52, 62])
+  #expect(found.map(\.app) == ["Terminal", "Terminal", "Code", "iTerm2", "tmux"])
+  #expect(Terminals.leaders(rows, apps: [:]).map(\.row.pid) == [62])
+
+  func target(_ tty: Int32) -> [Int32]? {
+    Terminals.target(tty, rows, apps: apps).map { [$0.app, $0.tty] }
+  }
+  #expect(target(13) == [10, 13])
+  #expect(target(52) == [50, 52])
+  #expect(target(62) == [10, 63])
+  #expect(target(99) == nil)
+  // Two attached tabs are ambiguous.
+  rows.append(row(64, 41, "tmux"))
+  #expect(target(62) == nil)
+
+  #expect(Terminals.block("ttys001") == "s001")
+  #expect(Terminals.block("console") == nil)
+  #expect(Terminals.block("ttys0\" & x") == nil)
+  #expect(!Rex.validHost(Terminals.host))
+}
+
+@Test func tabScripts() {
+  func script(_ bundle: String, _ tty: String = "s001") -> String? {
+    Terminals.script(.init(app: 1, bundle: bundle, tty: tty))
+  }
+  for bundle in ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty"] {
+    #expect(script(bundle)?.contains("is \"/dev/ttys001\" then") == true)
+    #expect(script(bundle, "s0\" & x") == nil)
+  }
+  #expect(script("net.kovidgoyal.kitty") == nil)
 }

@@ -6,19 +6,22 @@ package enum Character: String, Codable, CaseIterable, Sendable {
   case maple = "Maple"
   case orbit = "Orbit"
   case sprig = "Sprig"
+  case onyx = "Onyx"
   case custom = "Custom"
 }
 
 package struct Appearance: Codable, Equatable, Sendable {
   package var claude = Character.maple
   package var codex = Character.orbit
-  private var antigravity: Character?
+  // Optional so that settings saved before these agents existed still load.
+  private var antigravity, opencode: Character?
   package subscript(species: Species) -> Character {
     get {
       switch species {
       case .claude: claude
       case .codex: codex
       case .antigravity: antigravity ?? .sprig
+      case .opencode: opencode ?? .onyx
       }
     }
     set {
@@ -26,6 +29,7 @@ package struct Appearance: Codable, Equatable, Sendable {
       case .claude: claude = newValue
       case .codex: codex = newValue
       case .antigravity: antigravity = newValue
+      case .opencode: opencode = newValue
       }
     }
   }
