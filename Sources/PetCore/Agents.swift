@@ -96,6 +96,7 @@ package enum Change: Sendable {
   case remove(Pane, [String])
   case process(Pane, Species?, String?)
   case project(Pane, String)
+  case exited(Pane)
   case close(Pane)
   case destroy(String, String)
   case refresh
@@ -174,11 +175,19 @@ package struct Fleet {
       terminals[pane] = nil
       agents[pane] = nil
       return
-    case .report(let p, _, _), .remove(let p, _), .process(let p, _, _), .project(let p, _): key = p
+    case .report(let p, _, _), .remove(let p, _), .process(let p, _, _), .project(let p, _),
+      .exited(let p):
+      key = p
     }
     guard terminals[key] != nil || terminals.count < 2048 else { return }
     var terminal = terminals[key] ?? Terminal()
     switch change {
+    case .exited:
+      // OSC 7501 results survive child exit in panes kept open by Rex.
+      terminal.process = nil
+      terminal.records = terminal.records.filter {
+        $0.value.activity == .completed || $0.value.activity == .failed
+      }
     case .process(_, let species, let project):
       terminal.process = species
       terminal.project = project ?? terminal.project
@@ -195,7 +204,9 @@ package struct Fleet {
       }
     default: return
     }
-    terminals[key] = terminal
+    terminals[key] =
+      terminal.process == nil && terminal.records.isEmpty && terminal.project == nil
+      ? nil : terminal
     if let (species, activity) = terminal.leader {
       let old = agents[key]
       let same = old?.species == species && old?.activity == activity

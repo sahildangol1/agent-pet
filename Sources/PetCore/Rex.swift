@@ -105,7 +105,7 @@ package enum Rex {
     else { return nil }
     let body = event.payload.payload
     switch event.payload.name {
-    case "child_exited": return .close(p)
+    case "child_exited": return .exited(p)
     case "process_changed": return body?.process(p)
     case "pwd_changed": return project(body?.pwd).map { .project(p, $0) }
     case "program_status_changed": return body?.record?.change(p, key: body?.id)
@@ -133,10 +133,13 @@ package enum Rex {
             local proc = rex.block.call(terminal,"process",args) or {}
             local status = rex.block.call(terminal,"program_status",args) or {}
             local fg = proc.foreground or {}
-            local row = {session=sid,block=b.block_id,foreground={name=fg.name,cwd=fg.cwd}}
+            local row = {session=sid,block=b.block_id}
+            if fg.name or fg.cwd then row.foreground={name=fg.name,cwd=fg.cwd} end
             for _,parent in pairs(proc.ancestors or {}) do
-              row.ancestors = row.ancestors or {}
-              table.insert(row.ancestors,{name=parent.name})
+              if parent.name then
+                row.ancestors = row.ancestors or {}
+                table.insert(row.ancestors,{name=parent.name})
+              end
             end
             for k,r in pairs(status.records or {}) do
               row.records = row.records or {}

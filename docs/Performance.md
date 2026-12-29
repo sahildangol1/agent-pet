@@ -22,7 +22,7 @@ Reconnect launched the installed Rex 1.0.1 CLI against deliberately absent local
 
 ## Checks performed
 
-- Ten Swift Testing tests passed via `scripts/test.sh`, including a real Process and pipe driving a synthetic CLI, forced EOF, retry, fresh snapshot, settings round trip, sheet geometry, malicious inputs and multiple display bounds.
+- Eleven Swift Testing tests passed via `scripts/test.sh`, including a real Process and pipe driving a synthetic CLI, forced EOF, retry, fresh snapshot, settings round trip, sheet geometry, malicious inputs and multiple display bounds.
 - `scripts/preview.sh` rendered offscreen nonactivating NSPanel views at two sizes. The panel screenshot in the README uses synthetic states. No desktop was captured.
 - Both Mach-O slices report minimum OS 15.0. Strict ad hoc code signature verification, ZIP extraction and byte comparison, DMG checksum verification and SHA-256 validation passed.
 - Installed Rex reports 1.0.1, API revision 31. Checked CLI usage for events, session selection, focus, process calls and host selection. The live socket returned `connect: operation not permitted`. `scripts/rex-smoke.sh` reached `bind: operation not permitted` on a temporary isolated server. Neither agent CLI was invoked. Actual status emission, snapshot shape and navigation remain unverified.

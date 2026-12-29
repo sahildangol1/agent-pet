@@ -160,3 +160,15 @@ func changes() throws -> [Change] {
     #expect(atlas.frame(.failed, 0).height == 208)
   }
 }
+
+@Test func resultSurvivesExitUntilAcknowledged() throws {
+  let exit = try changes()[4]
+  for state in [Activity.completed, .failed] {
+    var fleet = Fleet()
+    fleet.apply(.report(local, "", Record(app: "codex", activity: state)))
+    fleet.apply(exit)
+    #expect(fleet.agents[local]?.activity == state)
+    fleet.apply(.remove(local, [""]))
+    #expect(fleet.agents.isEmpty)
+  }
+}

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Manual profiling on a logged-in Mac. Never reads command arguments or terminal content.
 set -euo pipefail
+[[ ${1:-60} =~ ^[0-9]+$ ]] || exit 2
 pid=$(pgrep -x AgentPet)
 [[ "$pid" =~ ^[0-9]+$ ]] || { echo 'Expected one running AgentPet.' >&2; exit 1; }
 echo 'sample,processes,cpuPercent,rssKiB'
