@@ -1,0 +1,52 @@
+import Foundation
+import Testing
+
+@testable import AgentPet
+
+@Test @MainActor
+func streamRestart() async throws {
+  let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: temp) }
+  let cli = temp.appending(path: "rex")
+  let script = #"""
+    #!/bin/sh
+    cd "$(dirname "$0")" || exit 2
+    case "$4" in
+      events)
+        [ "$5 $6" = "--all --json" ] || exit 1
+        if [ ! -f started ]; then
+          touch started
+          head -n 3 events.jsonl
+          exec sleep 1.2
+        fi
+        exec sleep 10 ;;
+      do) cat startup.json ;;
+      *) exit 1 ;;
+    esac
+    """#
+  try script.write(to: cli, atomically: true, encoding: .utf8)
+  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: cli.path)
+  for file in ["events.jsonl", "startup.json"] {
+    try fixture(file).write(to: temp.appending(path: file))
+  }
+  let monitor = Monitor(executable: cli)
+  var permission = false
+  var disconnected = false
+  var recovered = false
+  monitor.changed = { [weak monitor] in
+    guard let agent = monitor?.agents.first(where: { $0.pane == local }) else { return }
+    if agent.activity == .permission { permission = true }
+    if agent.activity == .disconnected { disconnected = true }
+    if disconnected && agent.activity == .idle { recovered = true }
+  }
+  monitor.start([])
+  defer { monitor.stop() }
+  for _ in 0..<100 where !recovered { try await Task.sleep(for: .milliseconds(50)) }
+  #expect(permission)
+  #expect(disconnected)
+  #expect(recovered)
+  #expect(monitor.agents.count == 3)
+  monitor.stop()
+  #expect(monitor.agents.isEmpty)
+}
