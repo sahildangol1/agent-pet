@@ -125,7 +125,9 @@ package enum Rex {
     local sessions = assert(rex.call("session.list"))
     for _,s in pairs(sessions.sessions or sessions) do
       local sid = s.session_id
-      local blocks = rex.call("session.list_blocks", {session_id=sid})
+      -- Finder and login items have no REX_BLOCK to implicitly attach a session.
+      assert(rex.call("session.attach", {session_id=sid}))
+      local blocks = assert(rex.call("session.list_blocks", {session_id=sid}))
       if blocks then
         for _,b in pairs(blocks.blocks or blocks) do
           if not b.creator_name or b.creator_name == terminal then
