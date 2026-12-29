@@ -70,7 +70,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       overlay.placements = layout.filter { Appearance.sizes.contains($0.value.size ?? 128) }
     }
     overlay.hidden = defaults.bool(forKey: "hidden")
-    for name in [Character.maple, .orbit] {
+    for name in Character.allCases where name != .custom {
       guard let url = Bundle.main.url(forResource: name.rawValue, withExtension: "png"),
         let data = try? Data(contentsOf: url), let atlas = Atlas(data: data)
       else {
@@ -126,7 +126,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func navigate(_ pane: Pane) {
     monitor.navigate(pane) { [weak self] in
       self?.warn(
-        "Couldn’t select the pane. Check that a single Rex client is connected and the pane still exists."
+        "Couldn’t select the pane. Check that one Mac Rex client is connected and the pane still exists."
       )
     }
   }
@@ -213,9 +213,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let pets = looks.section(species.rawValue)
       for character in Character.allCases where character != .custom || a.pack != nil {
         pets.entry(
-          character.rawValue, checked: (species == .claude ? a.claude : a.codex) == character
+          character.rawValue, checked: a[species] == character
         ) { [self] in
-          edit { if species == .claude { $0.claude = character } else { $0.codex = character } }
+          edit { $0[species] = character }
         }
       }
     }
@@ -224,8 +224,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       looks.entry("Remove custom atlas") { [self] in
         edit {
           $0.pack = nil
-          if $0.claude == .custom { $0.claude = .maple }
-          if $0.codex == .custom { $0.codex = .orbit }
+          for species in Species.allCases where $0[species] == .custom {
+            $0[species] = Appearance()[species]
+          }
         }
       }
     }

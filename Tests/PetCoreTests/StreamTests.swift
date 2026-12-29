@@ -57,3 +57,27 @@ func streamRestart() async throws {
   monitor.stop()
   #expect(monitor.agents.isEmpty)
 }
+
+@Test func clickSelectsOnlyTheTargetSessionAndPane() throws {
+  let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let path = dir.appending(path: "rex")
+  let script = #"""
+    #!/bin/sh
+    cd "$(dirname "$0")" || exit 1
+    shift 3
+    echo "$*" >> calls
+    if [ "$1" = client ]; then
+      echo '{"clients":[{"client_id":"client:mac","connection_state":"connected","info":{"kind":"app","platform":"macos"}}]}'
+    fi
+    """#
+  try script.write(to: path, atomically: true, encoding: .utf8)
+  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
+  #expect(CLI(executable: path).select(local))
+  let calls = try String(contentsOf: dir.appending(path: "calls"), encoding: .utf8)
+  #expect(
+    calls
+      == "client ls --json\n-C client:mac do session.select session_id=session:aa\nfocus -s session:aa block:11\n"
+  )
+}

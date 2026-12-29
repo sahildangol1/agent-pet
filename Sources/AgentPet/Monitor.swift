@@ -1,8 +1,16 @@
 import AppKit
 import PetCore
 
-private struct CLI: Sendable {
+struct CLI: Sendable {
   let executable: URL?
+  func select(_ pane: Pane) -> Bool {
+    guard let clients = run(pane.host, ["client", "ls", "--json"]),
+      let client = Rex.macClient(clients)
+    else { return false }
+    return run(pane.host, ["-C", client, "do", "session.select", "session_id=" + pane.session])
+      != nil
+      && run(pane.host, ["focus", "-s", pane.session, pane.block]) != nil
+  }
   static func locate() -> URL? {
     let home = FileManager.default.homeDirectoryForCurrentUser.path
     let paths = [
@@ -226,18 +234,23 @@ final class Monitor {
   }
 
   func navigate(_ pane: Pane, failed: @escaping @MainActor () -> Void) {
-    guard fleet.agents[pane] != nil else { return }
+    guard let agent = fleet.agents[pane], agent.activity != .disconnected else { return }
     let cli = self.cli
     Task {
-      let selected = await Task.detached {
-        cli.run(pane.host, ["do", "session.select", "session_id=" + pane.session]) != nil
-          && cli.run(pane.host, ["focus", "-s", pane.session, pane.block]) != nil
-      }.value
-      if selected {
-        NSRunningApplication.runningApplications(withBundleIdentifier: "com.superlogical.rex")
-          .first?.activate()
-      } else {
+      let selected = await Task.detached { cli.select(pane) }.value
+      guard selected,
+        let app = NSRunningApplication.runningApplications(
+          withBundleIdentifier: "com.superlogical.rex"
+        ).first
+      else {
         failed()
+        return
+      }
+      NSApp.yieldActivation(to: app)
+      if !app.activate(), let url = app.bundleURL {
+        do {
+          _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        } catch { failed() }
       }
     }
   }

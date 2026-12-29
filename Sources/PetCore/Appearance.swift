@@ -5,12 +5,30 @@ import ImageIO
 package enum Character: String, Codable, CaseIterable, Sendable {
   case maple = "Maple"
   case orbit = "Orbit"
+  case sprig = "Sprig"
   case custom = "Custom"
 }
 
 package struct Appearance: Codable, Equatable, Sendable {
   package var claude = Character.maple
   package var codex = Character.orbit
+  private var antigravity: Character?
+  package subscript(species: Species) -> Character {
+    get {
+      switch species {
+      case .claude: claude
+      case .codex: codex
+      case .antigravity: antigravity ?? .sprig
+      }
+    }
+    set {
+      switch species {
+      case .claude: claude = newValue
+      case .codex: codex = newValue
+      case .antigravity: antigravity = newValue
+      }
+    }
+  }
   package var size = 128
   package var compact = false
   package var captions = true
@@ -25,7 +43,7 @@ package struct Appearance: Codable, Equatable, Sendable {
     else { return nil }
     if let pack = result.pack {
       guard Atlas(data: pack) != nil else { return nil }
-    } else if result.claude == .custom || result.codex == .custom {
+    } else if Species.allCases.contains(where: { result[$0] == .custom }) {
       return nil
     }
     return result

@@ -74,7 +74,7 @@ measure one
 for i in {2..5}; do add "$i" claude-code; done
 check 5
 measure five
-for i in {6..10}; do add "$i" codex; done
+for i in {6..10}; do add "$i" antigravity; done
 check 10
 measure ten
 quitapp

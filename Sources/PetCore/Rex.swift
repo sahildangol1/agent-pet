@@ -1,6 +1,23 @@
 import Foundation
 
 package enum Rex {
+  package static func macClient(_ data: Data) -> String? {
+    struct Clients: Decodable {
+      struct Client: Decodable {
+        struct Info: Decodable { let kind, platform: String? }
+        let client_id, connection_state: String?
+        let info: Info?
+      }
+      let clients: [Client]
+    }
+    guard let list = try? JSONDecoder().decode(Clients.self, from: data) else { return nil }
+    let apps = list.clients.filter {
+      $0.info?.kind == "app" && $0.info?.platform == "macos" && $0.connection_state == "connected"
+    }
+    guard apps.count == 1, let id = apps.first?.client_id, valid(id, "client") else { return nil }
+    return id
+  }
+
   static func valid(_ value: String, _ type: String) -> Bool {
     let suffix = value.dropFirst(type.count + 1)
     return value.hasPrefix(type + ":") && (1...80).contains(suffix.utf8.count)

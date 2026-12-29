@@ -12,7 +12,7 @@ if CommandLine.arguments.count == 3 {
     guard window["kCGWindowOwnerPID"] as? Int32 == pid,
       let bounds = window["kCGWindowBounds"] as? [String: Any]
     else { return false }
-    return bounds["Height"] as? Int == 162 && bounds["Width"] as? Int == 128
+    return bounds["Height"] as? Int == 176 && bounds["Width"] as? Int == 128
   }
   print(pets.count)
 }

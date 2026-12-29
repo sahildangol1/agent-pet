@@ -56,15 +56,22 @@ func mark(_ x: Int, _ y: Int, _ glyph: [String], _ color: Int) {
     }
   }
 }
-func frame(_ rabbit: Bool, _ row: Int, _ f: Int) -> [UInt32] {
+enum Pet: String, CaseIterable {
+  case maple = "Maple"
+  case orbit = "Orbit"
+  case sprig = "Sprig"
+}
+func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
+  let rabbit = pet == .orbit
+  let newt = pet == .sprig
   pixels = .init(repeating: 0, count: 4096)
   ox = 0
   oy = 0
-  let fur = rabbit ? 0xc3e3ff : 0xf47a35
-  let shade = rabbit ? 0x808fe0 : 0xa63837
-  let glow = rabbit ? 0xf1feff : 0xffae48
-  let dark = rabbit ? blue : plum
-  let bib = rabbit ? lilac : 0x1ab89f
+  let fur = newt ? 0x78e6c4 : rabbit ? 0xc3e3ff : 0xf47a35
+  let shade = newt ? 0x2aa6a3 : rabbit ? 0x808fe0 : 0xa63837
+  let glow = newt ? 0xb6ffe2 : rabbit ? 0xf1feff : 0xffae48
+  let dark = newt ? pine : rabbit ? blue : plum
+  let bib = newt ? coral : rabbit ? lilac : 0x1ab89f
   let v = wave[f]
   let hop = [0, 1, 4, 7, 8, 5, 2, 0][f]
   let yay = row == 13
@@ -77,7 +84,10 @@ func frame(_ rabbit: Bool, _ row: Int, _ f: Int) -> [UInt32] {
   oval(32, 59, 18 - lift / 2, 2, 0x211633)
   oy = -lift
   // Tail, feet and scalloped belly
-  if rabbit {
+  if newt {
+    bean(14, 49 + v, 10, 5, shade)
+    oval(12, 47 + v, 7, 2, fur)
+  } else if rabbit {
     bean(16, 49 + v, 6, 6, shade)
     oval(15, 47 + v, 5, 4, glow)
   } else {
@@ -116,7 +126,15 @@ func frame(_ rabbit: Bool, _ row: Int, _ f: Int) -> [UInt32] {
   box(35, 43, 2, 1, white)
   // Ears
   for side in [-1, 1] {
-    if rabbit {
+    if newt {
+      for ray in -1...1 {
+        let x = 32 + side * (24 - 3 * abs(ray))
+        let y = 27 + ray * 8 + v * side
+        bean(x, y, 4, 3, coral)
+        oval(x - side, y - 1, 3, 1, peach)
+        box(x - 1, y - 2, 2, 1, cream)
+      }
+    } else if rabbit {
       for edge in [true, false] {
         for i in 0...16 {
           let x = 32 + side * (9 + i / 3 + (i * v * side) / 14)
@@ -149,7 +167,7 @@ func frame(_ rabbit: Bool, _ row: Int, _ f: Int) -> [UInt32] {
     oval(x - side, 31, 7, 6, fur)
     oval(x, 34, 6, 4, rabbit ? white : cream)
     box(x + side * 5 - 1, 31, 3, 2, fur)
-    if !rabbit {
+    if pet == .maple {
       oval(32 + side * 9, 30, 6, 6, plum)
       oval(32 + side * 8, 23, 4, 2, cream)
       box(31 + side * 16, 27, 3, 2, shade)
@@ -157,7 +175,16 @@ func frame(_ rabbit: Bool, _ row: Int, _ f: Int) -> [UInt32] {
   }
   oval(32, 36, 12, 5, rabbit ? white : cream)
   oval(32, 33, 6, 4, rabbit ? white : cream)
-  if rabbit {
+  if newt {
+    let fold = max(0, -oy - 3)
+    oy += fold
+    box(31, 9, 3, 6, pine)
+    bean(27 + v, 10, 4, 2, 0x70c64f)
+    bean(36 + v, 8, 5, 3, 0xa0ed64)
+    box(35 + v, 6, 3, 1, white)
+    oy -= fold
+    for x in [23, 28, 36, 41] { oval(x, 20 + abs(32 - x) / 5, 1, 1, shade) }
+  } else if rabbit {
     for side in [-1, 1] {
       bean(32 + side * 18, 29, 3, 6, blue)
       oval(32 + side * 19, 28, 2, 4, lilac)
@@ -292,17 +319,17 @@ func write(_ bitmap: [UInt32], _ width: Int, _ path: String) {
   CGImageDestinationAddImage(dest, image, nil)
   precondition(CGImageDestinationFinalize(dest))
 }
-for rabbit in [false, true] {
+for pet in Pet.allCases {
   var sheet = [UInt32]()
   for row in 0..<18 {
-    let frames = (0..<8).map { frame(rabbit, row, $0) }
+    let frames = (0..<8).map { frame(pet, row, $0) }
     for i in 0..<64 { for sprite in frames { sheet += sprite[i * 64..<(i + 1) * 64] } }
   }
-  write(sheet, 512, "Art/" + (rabbit ? "Orbit" : "Maple") + ".png")
+  write(sheet, 512, "Art/" + pet.rawValue + ".png")
 }
 var preview = [UInt32]()
-for rabbit in [false, true] {
-  let frames = [0, 4, 5, 10, 13, 14].map { frame(rabbit, $0, 2) }
+for pet in Pet.allCases {
+  let frames = [0, 4, 5, 10, 13, 14].map { frame(pet, $0, 2) }
   for i in 0..<64 {
     var line = [UInt32]()
     for sprite in frames {
@@ -312,7 +339,7 @@ for rabbit in [false, true] {
   }
 }
 write(preview, 1152, "docs/poses.png")
-let face = frame(false, 4, 1)
+let face = frame(.maple, 4, 1)
 var icon = [UInt32]()
 for j in 0..<1024 {
   for i in 0..<1024 {

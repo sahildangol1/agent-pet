@@ -5,16 +5,20 @@ import PetCore
 final class PetView: NSView, NSViewToolTipOwner {
   let sprite = CALayer()
   let bubble = CAShapeLayer()
+  let identity = CATextLayer()
   let caption = CATextLayer()
   private let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+  private let nameFont = NSFont.systemFont(ofSize: 11, weight: .bold)
   var navigate: () -> Void = {}
   var moved: (CGPoint) -> Void = { _ in }
   var options: () -> NSMenu = { NSMenu() }
   var agent: Agent?
   var groupCount = 0
+  var showPane = false
   var atlas: Atlas?
   private var start = CGPoint.zero, origin = CGPoint.zero
   private var dragging = false
+  private var pressedPane: Pane?
 
   init() {
     super.init(frame: .zero)
@@ -27,12 +31,15 @@ final class PetView: NSView, NSViewToolTipOwner {
     bubble.strokeColor = ink
     bubble.lineWidth = 2
     layer?.addSublayer(bubble)
-    caption.alignmentMode = .center
-    caption.fontSize = font.pointSize
-    caption.contentsScale = 2
-    caption.font = font
-    caption.foregroundColor = ink
-    bubble.addSublayer(caption)
+    for (text, face) in [(caption, font), (identity, nameFont)] {
+      text.alignmentMode = .center
+      text.fontSize = face.pointSize
+      text.contentsScale = 2
+      text.font = face
+      text.foregroundColor = ink
+      bubble.addSublayer(text)
+    }
+    caption.opacity = 0.82
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
   }
@@ -45,6 +52,7 @@ final class PetView: NSView, NSViewToolTipOwner {
   }
   override func menu(for event: NSEvent) -> NSMenu? { options() }
   override func mouseDown(with event: NSEvent) {
+    pressedPane = agent?.pane
     start = NSEvent.mouseLocation
     origin = window?.frame.origin ?? .zero
     dragging = false
@@ -59,7 +67,12 @@ final class PetView: NSView, NSViewToolTipOwner {
     }
   }
   override func mouseUp(with event: NSEvent) {
-    if dragging { moved(window?.frame.origin ?? origin) } else { navigate() }
+    defer { pressedPane = nil }
+    if dragging {
+      moved(window?.frame.origin ?? origin)
+    } else if let pressedPane, pressedPane == agent?.pane {
+      navigate()
+    }
   }
   @objc func view(
     _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
@@ -78,26 +91,29 @@ final class PetView: NSView, NSViewToolTipOwner {
   static func extent(size: Int, labels: Bool, grouped: Bool) -> CGSize {
     CGSize(
       width: labels ? max(size, grouped ? 160 : 128) : size,
-      height: size + (labels ? 34 : 0))
+      height: size + (labels ? 48 : 0))
   }
 
   private func setBubble(
-    _ title: String, state: Activity, above side: CGFloat, centeredAt center: CGFloat
+    _ name: String, _ title: String, state: Activity, above side: CGFloat,
+    centeredAt center: CGFloat
   ) {
-    let textWidth = (title as NSString).size(withAttributes: [.font: font]).width
+    let textWidth = max(
+      (title as NSString).size(withAttributes: [.font: font]).width,
+      (name as NSString).size(withAttributes: [.font: nameFont]).width)
     let width = max(52, ceil(textWidth / 2) * 2 + 26)
     let mid = width / 2
-    bubble.frame = CGRect(x: center - mid, y: side, width: width, height: 34)
+    bubble.frame = CGRect(x: center - mid, y: side, width: width, height: 48)
     let path = CGMutablePath()
     // Stepped cloud edges and a short tail stay on the same pixel grid as the sprite.
     let points: [(CGFloat, CGFloat)] = [
       (mid - 6, 8), (mid - 6, 5), (mid - 3, 5), (mid - 3, 2), (mid + 1, 2), (mid + 1, 5),
       (mid + 4, 5), (mid + 4, 8),
       (width - 8, 8), (width - 8, 10), (width - 4, 10), (width - 4, 14), (width - 2, 14),
-      (width - 2, 22), (width - 4, 22), (width - 4, 26), (width - 8, 26), (width - 8, 28),
-      (width - 16, 28), (width - 16, 30), (mid + 9, 30), (mid + 9, 32), (mid - 9, 32),
-      (mid - 9, 30), (16, 30), (16, 28), (8, 28), (8, 26), (4, 26), (4, 22),
-      (2, 22), (2, 14), (4, 14), (4, 10), (8, 10), (8, 8),
+      (width - 2, 36), (width - 4, 36), (width - 4, 40), (width - 8, 40), (width - 8, 42),
+      (width - 16, 42), (width - 16, 44), (mid + 9, 44), (mid + 9, 46), (mid - 9, 46),
+      (mid - 9, 44), (16, 44), (16, 42), (8, 42), (8, 40), (4, 40), (4, 36),
+      (2, 36), (2, 14), (4, 14), (4, 10), (8, 10), (8, 8),
     ]
     path.addLines(between: points.map { CGPoint(x: $0.0, y: $0.1) })
     path.closeSubpath()
@@ -111,6 +127,8 @@ final class PetView: NSView, NSViewToolTipOwner {
     default: tint = (0.94, 0.99, 1)
     }
     bubble.fillColor = NSColor(srgbRed: tint.0, green: tint.1, blue: tint.2, alpha: 1).cgColor
+    identity.frame = CGRect(x: 6, y: 25, width: width - 12, height: 16)
+    identity.string = name
     caption.frame = CGRect(x: 6, y: 11, width: width - 12, height: 15)
     caption.string = title
   }
@@ -119,15 +137,20 @@ final class PetView: NSView, NSViewToolTipOwner {
     guard let window else { return }
     let state = agent?.activity ?? .idle
     let label = agent == nil ? "Resting" : state.label
-    let title = groupCount > 0 ? "\(groupCount) · " + label : label
-    setAccessibilityLabel((agent?.species.rawValue ?? "AgentPet") + " · " + title)
+    var name = agent?.species.displayName ?? "AgentPet"
+    if groupCount > 0 {
+      name += " · \(groupCount) total"
+    } else if showPane, let pane = agent?.pane {
+      name += " · " + pane.block.suffix(4)
+    }
+    setAccessibilityLabel(name + " · " + label)
     let side = CGFloat(size)
     let extent = Self.extent(size: size, labels: labels, grouped: groupCount > 0)
     window.setFrame(CGRect(origin: position, size: extent), display: false)
     window.alphaValue = dim ? 0.72 : 1
     sprite.frame = CGRect(x: (extent.width - side) / 2, y: 0, width: side, height: side)
     bubble.isHidden = !labels
-    if labels { setBubble(title, state: state, above: side, centeredAt: extent.width / 2) }
+    if labels { setBubble(name, label, state: state, above: side, centeredAt: extent.width / 2) }
     removeAllToolTips()
     addToolTip(bounds, owner: self, userData: nil)
   }
@@ -219,6 +242,7 @@ final class Overlay {
       selected.sort { $0.0 < $1.0 }
     }
     let keys = Set(selected.map(\.0))
+    let bySpecies = Dictionary(grouping: ordered, by: \.species)
     for (key, p) in panels where !keys.contains(key) {
       p.close()
       panels[key] = nil
@@ -232,8 +256,9 @@ final class Overlay {
       let p = panel(key)
       guard let view = p.contentView as? PetView else { continue }
       view.agent = agent
+      view.showPane = agent.map { (bySpecies[$0.species]?.count ?? 0) > 1 } ?? false
       view.groupCount = compact ? current.count : 0
-      let character = agent?.species == .codex ? appearance.codex : appearance.claude
+      let character = appearance[agent?.species ?? .claude]
       view.atlas = atlases[character]
       let location = placements[key]
       let size = location?.size ?? appearance.size

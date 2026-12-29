@@ -22,7 +22,7 @@ Reconnect launched the installed Rex 1.0.1 CLI against deliberately absent local
 
 ## Desktop measurements
 
-The packaged universal app ran natively on one display. The desktop check used a temporary home, an isolated Rex 1.0.1 server and real OSC 7501 sequences from disposable shell processes representing both agent types. The regular Rex server continued running. No AI prompts were submitted.
+The packaged universal app ran natively on one display. The desktop check used a temporary home, an isolated Rex 1.0.1 server and real OSC 7501 sequences from disposable shell processes representing Claude Code and Codex before Antigravity was added. The regular Rex server continued running. No AI prompts were submitted.
 
 Run `scripts/package.sh` and quit any existing AgentPet before running `scripts/desktop-smoke.sh`. It briefly shows up to ten panels and counts them using window metadata. It measures the packaged app plus its Rex CLI child once per second with `scripts/sample.sh`. Each table row averages 12 samples of macOS ps CPU estimates and summed RSS. The existing server and synthetic workloads are excluded. Transient snapshot clients can fall between samples. RSS can include shared pages more than once. [Raw desktop measurements](desktop.csv)
 
@@ -36,20 +36,20 @@ Run `scripts/package.sh` and quit any existing AgentPet before running `scripts/
 
 The combined process tree exceeded the 40 MB memory goal in every desktop scenario. The short idle sample met the 0.5% CPU target at ps resolution. A displayed zero reflects rounding. Active CPU varied substantially, reaching 14.4% in one sample with five pets. RSS dropped as the run progressed so differences between rows cannot establish memory cost per pet. Longer steady-state and energy measurements remain outstanding.
 
-A separate 15-second sample after launching the packaged app against the real local Rex server averaged 1.63% CPU and 86.02 MiB summed RSS across AgentPet and its single CLI child. The two live agents were Codex and Claude Code. The sample includes launch settling time.
+A separate 15-second sample after launching the packaged app against the real local Rex server averaged 1.63% CPU and 86.02 MiB summed RSS across AgentPet and its single CLI child. This measurement preceded the addition of Antigravity and two-line labels. The two live agents were Codex and Claude Code. The sample includes launch settling time.
 
 ## Verified behavior
 
-- All 11 Swift tests passed, including a pipe that stays open until the first small batch has reached the state manager. A macOS Foundation pipe read previously delayed events until buffer fill or EOF. The streaming path now uses a single POSIX read per chunk.
+- All 14 Swift tests passed, including a pipe that stays open until the first small batch has reached the state manager. A macOS Foundation pipe read previously delayed events until buffer fill or EOF. The streaming path now uses a single POSIX read per chunk.
 - The live local Rex server exposed a working Codex session and an idle Claude Code session. The release app displayed two distinct panels on the desktop. Opening the bundle a second time retained a single instance. Running the snapshot without inherited Rex environment variables reproduced a 409 conflict before the fix. Explicit session attachment restored discovery.
 - The isolated Rex smoke check verified a real permission report, startup snapshot and removal. The desktop run verified five and ten individual windows, recovery of all ten on app restart, replacement by two after the disposable server restarted, no visible panels when hidden and CLI cleanup after quitting.
-- `scripts/preview.sh` exercised speech bubble bounds for all six sizes plus individual and compact counts. The screenshot is an offscreen rendering of the actual AppKit views with synthetic states.
+- `scripts/preview.sh` exercised speech bubble bounds for all six sizes plus individual and compact counts. The preview also exercises a mouse click on each pet. A separate CLI test verifies the resulting client, session and pane arguments with a test double. The screenshot is an offscreen rendering of the actual AppKit views with synthetic states.
 - Apple Silicon and Intel slices target macOS 15. The ZIP and DMG include the MIT notice. Packaging checks the app signature inside a mounted, read-only image because a valid image checksum alone missed Finder metadata that broke strict signature verification.
 
 ## Required before public distribution
 
 1. Rerun tests, preview, isolated Rex smoke and desktop checks on each release platform. The smoke script starts only a temporary server and writes synthetic OSC reports, with no AI agent. Confirm the parser sees both the record and removal.
-2. Exercise more live Claude Code and Codex states. Confirm process-only fallback, new panes, blocked and cleared events, session moves and closure. Test Rex quit/relaunch only on a disposable server. Check remote labels and multiple clients. Verify that clicking focuses the intended pane without sending input.
+2. Exercise more live Claude Code, Codex and Antigravity states. Confirm process-only fallback, new panes, blocked and cleared events, session moves and closure. Test Rex quit/relaunch only on a disposable server. Check remote labels and multiple clients. Verify that clicking focuses the intended pane without sending input.
 3. Exercise drag between displays, size overrides, Space changes, full screen, display removal, Reduce Motion, hiding, wake, replacement, second launch, login, logout and reboot. Confirm the original app exits and the Rex clients stop on quit. Repeat on Intel and macOS 15.
 4. Run `scripts/sample.sh 600` for idle, one, five and ten active agents, hidden and reconnecting, then a multi-hour soak. The script samples the app and descendants using ps once per second. The CPU column is the OS moving estimate and RSS may double-count shared pages. Check transient child peaks, energy, allocations and frame times in Instruments. Compare idle after warmup with the complete process tree included.
 5. Test a notarized archive downloaded with quarantine on a clean Mac. Validate login registration and uninstall. Record actual results here before promoting the build.

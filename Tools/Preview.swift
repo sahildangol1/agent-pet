@@ -9,7 +9,7 @@ let bitmap = CGContext(
   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 bitmap.interpolationQuality = .none
 bitmap.scaleBy(x: 2, y: 2)
-let atlases = try ["Maple", "Orbit"].map {
+let atlases = try ["Maple", "Orbit", "Sprig"].map {
   try Atlas(data: Data(contentsOf: URL(fileURLWithPath: "Art/" + $0 + ".png")))!
 }
 for (i, state) in [Activity.working, .permission, .completed, .idle].enumerated() {
@@ -21,15 +21,17 @@ for (i, state) in [Activity.working, .permission, .completed, .idle].enumerated(
   let view = PetView()
   panel.contentView = view
   view.agent = Agent(
-    Pane(host: "", session: "session:test", block: "block:abc"), i % 2 == 1 ? .codex : .claude,
+    Pane(host: "", session: "session:test", block: i == 0 ? "block:52a3" : "block:8ec1"),
+    Species.allCases[i % 3],
     state)
-  view.atlas = atlases[i % 2]
+  view.atlas = atlases[i % 3]
   CATransaction.begin()
   CATransaction.setDisableActions(true)
   view.configure(size: 192, labels: false, dim: false, position: .zero)
   precondition(panel.frame.width == 192 && view.bubble.isHidden)
   for count in [0, 10, 2048] {
     view.groupCount = count
+    view.showPane = true
     for size in Appearance.sizes {
       view.configure(size: size, labels: true, dim: false, position: .zero)
       precondition(view.bounds.contains(view.bubble.frame))
@@ -38,15 +40,30 @@ for (i, state) in [Activity.working, .permission, .completed, .idle].enumerated(
     }
   }
   view.groupCount = 0
+  view.showPane = view.agent?.species == .claude
   view.configure(size: 128, labels: true, dim: false, position: .zero)
-  precondition(panel.frame.size == CGSize(width: 128, height: 162) && !panel.canBecomeKey)
+  precondition(
+    (view.identity.string as? String)?.hasPrefix(view.agent!.species.displayName) == true)
+  var clicks = 0
+  view.navigate = { clicks += 1 }
+  let point = CGPoint(x: 64, y: 64)
+  func mouse(_ type: NSEvent.EventType) -> NSEvent {
+    NSEvent.mouseEvent(
+      with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0,
+      context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+  }
+  view.mouseDown(with: mouse(.leftMouseDown))
+  view.mouseUp(with: mouse(.leftMouseUp))
+  precondition(clicks == 1)
+  precondition(panel.frame.size == CGSize(width: 128, height: 176) && !panel.canBecomeKey)
   view.drawFrame(view.agent!.since.addingTimeInterval(0.35), frozen: false)
   view.layoutSubtreeIfNeeded()
   view.layer?.displayIfNeeded()
   view.caption.displayIfNeeded()
+  view.identity.displayIfNeeded()
   CATransaction.commit()
   bitmap.saveGState()
-  bitmap.translateBy(x: CGFloat(11 + i * 150), y: 19)
+  bitmap.translateBy(x: CGFloat(11 + i * 150), y: 12)
   view.layer!.render(in: bitmap)
   bitmap.restoreGState()
 }

@@ -3,11 +3,15 @@ import Foundation
 package enum Species: String, Codable, CaseIterable, Sendable {
   case claude = "Claude Code"
   case codex = "Codex"
+  case antigravity = "Antigravity"
+
+  package var displayName: String { self == .claude ? "Claude" : rawValue }
 
   init?(program: String?) {
     switch program?.lowercased() {
     case "claude", "claude-code": self = .claude
     case "codex", "codex-cli": self = .codex
+    case "agy", "antigravity": self = .antigravity
     default: return nil
     }
   }

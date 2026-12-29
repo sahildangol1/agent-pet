@@ -115,7 +115,7 @@ func changes() throws -> [Change] {
   for _ in 0..<3 { root.deleteLastPathComponent() }
   #expect(Atlas(data: Data()) == nil)
   #expect(Atlas(data: try Data(contentsOf: root.appending(path: "Art/Icon.png"))) == nil)
-  for name in ["Maple", "Orbit"] {
+  for name in ["Maple", "Orbit", "Sprig"] {
     let data = try Data(contentsOf: root.appending(path: "Art/" + name + ".png"))
     let atlas = try #require(Atlas(data: data))
     for state in Activity.allCases {
@@ -171,4 +171,40 @@ func changes() throws -> [Change] {
     fleet.apply(.remove(local, [""]))
     #expect(fleet.agents.isEmpty)
   }
+}
+
+@Test func antigravityIdentity() throws {
+  for name in ["agy", "antigravity", "gemini", "gemini-cli"] {
+    let supported = name == "agy" || name == "antigravity"
+    let data = Data(
+      """
+      {"count":2,"rows":[
+      {"session":"session:aa","block":"block:11","foreground":{"name":"\(name)"}},
+      {"session":"session:aa","block":"block:22","records":[{"state":"done","app":"\(name)"}]}]}
+      """.utf8)
+    var fleet = Fleet()
+    fleet.synchronize(host: "", snapshot: try #require(Rex.snapshot(data, host: "")), pending: [])
+    #expect(fleet.agents.count == (supported ? 2 : 0))
+    if supported {
+      #expect(fleet.agents[local]?.species == .antigravity)
+      #expect(
+        fleet.agents.values.contains { $0.species == .antigravity && $0.activity == .completed })
+    }
+  }
+  var looks = try #require(Appearance.load(try JSONEncoder().encode(Appearance())))
+  #expect(looks[.antigravity] == .sprig)
+  looks[.antigravity] = .orbit
+  #expect(Appearance.load(try JSONEncoder().encode(looks)) == looks)
+}
+
+@Test func unambiguousMacClient() {
+  let app =
+    #"{"client_id":"client:abc","connection_state":"connected","info":{"kind":"app","platform":"macos"}}"#
+  func select(_ items: String) -> String? {
+    Rex.macClient(Data("{\"clients\":[\(items)]}".utf8))
+  }
+  #expect(select(app) == "client:abc")
+  #expect(select(app + "," + app) == nil)
+  #expect(select(app.replacingOccurrences(of: "client:abc", with: "--help")) == nil)
+  #expect(select(app.replacingOccurrences(of: "macos", with: "ios")) == nil)
 }
