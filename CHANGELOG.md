@@ -1,3 +1,12 @@
+# AgentPet v0.2.0
+
+- Shows live status in every terminal, not only Rex. Claude Code reports working, idle, approval needed and input needed. Codex, Antigravity and OpenCode show working or idle.
+- Clicking a pet opens the exact Warp pane, and the exact kitty window when kitty's remote control is on.
+- Uses about 30% less memory: 12 MB instead of 17 MB with four pets on Apple Silicon.
+- Stops drawing while the display sleeps, and finished pets animate at the resting rate.
+
+The package is ad hoc signed and not notarized. Outside Rex, a Codex, Antigravity or OpenCode approval request shows as Idle. Alacritty has no way to select a window, so a click only brings it forward.
+
 # AgentPet v0.1.0
 
 Local development candidate for macOS 15 and later.

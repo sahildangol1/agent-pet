@@ -4,7 +4,7 @@ Desktop pets that show what your coding agents are doing, in almost any Mac term
 
 ![Four offscreen AppKit panel captures showing working, approval, completion and idle](docs/panels.png)
 
-**v0.1.0 development build** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code, Codex, Antigravity and OpenCode in Rex 1.0.1. The local package is ad hoc signed. See [verification and performance](docs/Performance.md).
+**v0.2.0** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code, Codex, Antigravity and OpenCode in Rex 1.0.1. The package is ad hoc signed and not notarized. See [verification and performance](docs/Performance.md).
 
 ## Install
 
@@ -32,11 +32,17 @@ You can swap pets or load your own under **Appearance** in the paw menu.
 | Terminal | Live status | Click opens |
 |---|---|---|
 | Rex (tested with 1.0.1) | Working, input needed, done, failed | Session and pane |
-| Apple Terminal, iTerm2, Ghostty 1.4+ | No, shows **No status** | Exact tab |
-| Warp, kitty, WezTerm, Alacritty, VS Code, Cursor, Zed, JetBrains and other apps that run a shell | No, shows **No status** | The app |
-| tmux, screen, zellij | No, shows **No status** | The tab attached to it, when there is exactly one |
+| Apple Terminal, iTerm2, Ghostty 1.4+, Warp | Yes, see below | Exact tab |
+| kitty | Yes, see below | Exact tab if you enabled [remote control](https://sw.kovidgoyal.net/kitty/remote-control/) with `listen_on`, otherwise the app |
+| Alacritty, WezTerm, VS Code, Cursor, Zed, JetBrains and other apps that run a shell | Yes, see below | The app |
+| tmux, screen, zellij | Yes, see below | The tab attached to it, when there is exactly one |
 
-There is no fixed list: a pet appears for any Mac app with a supported agent in one of its terminals. Agents running on another machine over SSH are not seen. The iTerm2, Ghostty and other third-party rows follow each app's documented behavior and have not been run live. See [verification](docs/Performance.md).
+There is no fixed list: a pet appears for any Mac app with a supported agent in one of its terminals. Agents running on another machine over SSH are not seen. Outside Rex, status works like this:
+
+- **Claude Code** reports working, idle, approval needed and input needed.
+- **Codex, Antigravity and OpenCode** show working or idle, judged by whether they are drawing to the terminal. An approval request looks idle.
+
+Live status was checked in Ghostty, kitty, Alacritty and Warp with a stand-in agent. See [verification](docs/Performance.md).
 
 ## Use
 
@@ -60,7 +66,7 @@ Bold items are in the paw menu in the menu bar. AgentPet never types into your t
 
 ### How much can the pets tell?
 
-Rex can report idle, working, input needed, completed and failed. It can distinguish questions, authentication and approvals. The CLI and agent versions determine what actually appears. An identified process without a status shows **No status**. An unrecognized wrapper without a report may be invisible. The extra poses for planning, thinking, reading, editing, execution, testing and compaction are available in the renderer. OSC 7501 does not identify these activities. AgentPet ignores messages, titles and prompt text. [Integration details](docs/Architecture.md)
+Rex can report idle, working, input needed, completed and failed. It can distinguish questions, authentication and approvals. The CLI and agent versions determine what actually appears. In Rex, an identified process without a status shows **No status**. An unrecognized wrapper without a report may be invisible. The extra poses for planning, thinking, reading, editing, execution, testing and compaction are available in the renderer. OSC 7501 does not identify these activities. AgentPet ignores messages, titles and prompt text. [Integration details](docs/Architecture.md)
 
 ![Original pose selection from the sprite generator](docs/poses.png)
 

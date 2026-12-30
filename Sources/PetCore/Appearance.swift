@@ -74,7 +74,7 @@ package struct Placement: Codable, Sendable {
 package final class Atlas {
   private let image: CGImage
   private let rows: Int
-  private var frames: [Int: CGImage] = [:]
+  private var frames: [Int: [CGImage]] = [:]
   package init?(data: Data) {
     guard data.count <= 4_000_000, let source = CGImageSourceCreateWithData(data as CFData, nil),
       CGImageSourceGetCount(source) == 1,
@@ -94,7 +94,7 @@ package final class Atlas {
     }
     guard
       let decoded = CGImageSourceCreateImageAtIndex(
-        source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+        source, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
       [.first, .last, .premultipliedFirst, .premultipliedLast].contains(decoded.alphaInfo)
     else { return nil }
@@ -119,21 +119,31 @@ package final class Atlas {
       row = Activity.allCases.firstIndex(of: activity)!
       count = 8
     }
-    let column = index % count
-    let key = row * 8 + column
-    if let cached = frames[key] { return cached }
+    if let cached = frames[row] { return cached[index % count] }
+    // A decoded sheet takes megabytes, so keep it compressed and copy out one row per state.
     let w = image.width / 8
     let h = image.height / rows
-    let frame = image.cropping(to: CGRect(x: column * w, y: row * h, width: w, height: h))!
-    frames[key] = frame
-    return frame
+    let strip = CGContext(
+      data: nil, width: image.width, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    strip.draw(
+      image.cropping(to: CGRect(x: 0, y: row * h, width: image.width, height: h))!,
+      in: CGRect(x: 0, y: 0, width: image.width, height: h))
+    let whole = strip.makeImage()!
+    let cells = (0..<8).map {
+      whole.cropping(to: CGRect(x: $0 * w, y: 0, width: w, height: h))!
+    }
+    frames[row] = cells
+    return cells[index % count]
   }
 }
 
 package enum Motion {
+  // Finished pets can stay for hours, so they move at the resting rate.
   package static func interval(for states: [Activity], suspended: Bool) -> TimeInterval? {
     if suspended || states.isEmpty { return nil }
-    return states.contains { $0.priority > 1 } ? 0.1 : 0.8
+    return states.contains { $0.priority > 2 } ? 0.1 : 0.8
   }
   package static func frame(_ state: Activity, seconds: Double) -> Int {
     let t = max(0, seconds)
@@ -144,6 +154,6 @@ package enum Motion {
       if i % 9 == 6 { return 4 }
       return i % 4
     }
-    return Int(t * (state.priority > 1 ? 10 : 1.25)) % 8
+    return Int(t * (state.priority > 2 ? 10 : 1.25)) % 8
   }
 }

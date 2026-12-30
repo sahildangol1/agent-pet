@@ -171,6 +171,8 @@ final class Overlay {
   var appearance = Appearance()
   var placements = [String: Placement]()
   var atlases = [Character: Atlas]()
+  // Decoded art is large, so load a sheet when a pet first needs it.
+  var load: (Character) -> Atlas? = { _ in nil }
   var hidden = false
   var paused = false
   var save: () -> Void = {}
@@ -261,6 +263,7 @@ final class Overlay {
       view.showPane = agent.map { (bySpecies[$0.species]?.count ?? 0) > 1 } ?? false
       view.groupCount = compact ? current.count : 0
       let character = appearance[agent?.species ?? .claude]
+      if atlases[character] == nil { atlases[character] = load(character) }
       view.atlas = atlases[character]
       let location = placements[key]
       let size = location?.size ?? appearance.size

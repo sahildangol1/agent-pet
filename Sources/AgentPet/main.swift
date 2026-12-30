@@ -70,17 +70,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       overlay.placements = layout.filter { Appearance.sizes.contains($0.value.size ?? 128) }
     }
     overlay.hidden = defaults.bool(forKey: "hidden")
-    for name in Character.allCases where name != .custom {
-      guard let url = Bundle.main.url(forResource: name.rawValue, withExtension: "png"),
-        let data = try? Data(contentsOf: url), let atlas = Atlas(data: data)
-      else {
-        warn("Missing or damaged art. Reinstall AgentPet.app.")
-        NSApp.terminate(nil)
-        return
-      }
-      overlay.atlases[name] = atlas
+    overlay.load = { [weak self] name in
+      if name == .custom { return self?.overlay.appearance.pack.flatMap(Atlas.init(data:)) }
+      return Bundle.main.url(forResource: name.rawValue, withExtension: "png")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap(Atlas.init(data:))
     }
-    overlay.atlases[.custom] = overlay.appearance.pack.flatMap(Atlas.init(data:))
+    // The signature covers the sheets, so checking that they exist is enough here.
+    guard
+      Character.allCases.allSatisfy({
+        $0 == .custom || Bundle.main.url(forResource: $0.rawValue, withExtension: "png") != nil
+      })
+    else {
+      warn("Missing art. Reinstall AgentPet.app.")
+      NSApp.terminate(nil)
+      return
+    }
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     item.button?.image = NSImage(
       systemSymbolName: "pawprint.fill", accessibilityDescription: "AgentPet")
@@ -100,6 +104,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
     workspace.addObserver(
       self, selector: #selector(restart), name: NSWorkspace.didWakeNotification, object: nil)
+    // Nobody sees the pets on a sleeping display, so stop drawing but keep tracking.
+    workspace.addObserver(
+      self, selector: #selector(screensSlept), name: NSWorkspace.screensDidSleepNotification,
+      object: nil)
+    workspace.addObserver(
+      self, selector: #selector(screensWoke), name: NSWorkspace.screensDidWakeNotification,
+      object: nil)
     workspace.addObserver(
       self, selector: #selector(display),
       name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
@@ -122,6 +133,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     monitor.start(hosts)
   }
   @objc private func display() { overlay.refresh() }
+  @objc private func screensSlept() {
+    overlay.hidden = true
+    overlay.refresh()
+  }
+  @objc private func screensWoke() {
+    overlay.hidden = defaults.bool(forKey: "hidden")
+    overlay.refresh()
+  }
 
   private func navigate(_ pane: Pane) {
     monitor.navigate(pane) { [weak self] reason in self?.warn("Couldn’t open the agent. \(reason)")
@@ -145,7 +164,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     do {
       try JSONEncoder().encode(next).write(to: settings, options: .atomic)
       if next.pack != overlay.appearance.pack {
-        overlay.atlases[.custom] = next.pack.flatMap(Atlas.init(data:))
+        overlay.atlases[.custom] = nil
       }
       overlay.appearance = next
       overlay.refresh()

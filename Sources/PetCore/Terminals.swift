@@ -1,7 +1,8 @@
 import Darwin
 import Foundation
 
-// Terminals other than Rex publish no agent status, so the process table supplies identity and project only.
+// Terminals other than Rex publish no agent status. The process table supplies identity and project,
+// and Claude Code's session state or the tty's timestamps supply activity.
 package enum Terminals {
   // The space keeps this distinct from every valid Rex host label.
   package static let host = "This Mac"
@@ -17,6 +18,8 @@ package enum Terminals {
   package struct Target: Equatable, Sendable {
     package let app: pid_t
     let bundle, tty: String
+    // The process on that tty whose environment names its kitty or Warp window.
+    var process: pid_t = 0
   }
 
   struct Row {
@@ -58,17 +61,17 @@ package enum Terminals {
   }
 
   // An agent inside a multiplexer resolves to the tab showing it, if exactly one does.
-  static func target(_ tty: dev_t, _ rows: [Row], apps: [pid_t: App]) -> (app: pid_t, tty: dev_t)? {
+  static func target(_ tty: dev_t, _ rows: [Row], apps: [pid_t: App]) -> (app: pid_t, row: Row)? {
     let table = Dictionary(rows.map { ($0.pid, $0) }, uniquingKeysWith: { $1 })
     guard let row = leaders(rows, apps: apps).first(where: { $0.row.tty == tty })?.row,
       let found = owner(row, table, apps)
     else { return nil }
-    if apps[found.pid] != nil { return (found.pid, tty) }
-    let clients = rows.compactMap { client -> (app: pid_t, tty: dev_t)? in
+    if apps[found.pid] != nil { return (found.pid, row) }
+    let clients = rows.compactMap { client -> (app: pid_t, row: Row)? in
       guard client.foreground, client.name == found.name, let app = owner(client, table, apps),
         apps[app.pid] != nil
       else { return nil }
-      return (app.pid, client.tty)
+      return (app.pid, client)
     }
     return clients.count == 1 ? clients[0] : nil
   }
@@ -83,18 +86,59 @@ package enum Terminals {
     devname(tty, S_IFCHR).flatMap { block(String(cString: $0)) }
   }
 
-  package static func snapshot(_ apps: () -> [pid_t: App]) -> [Change]? {
+  // Agents redraw constantly while working and fall silent at a prompt.
+  static func activity(output: Double, input: Double, now: Double, previous: Activity?) -> Activity {
+    // Output right after typing is an echo and says nothing about the agent.
+    if now - input < 3 { return previous ?? .idle }
+    return now - output < 4 && output - input > 1.5 ? .working : .idle
+  }
+
+  // The status that `claude agents --json` prints. Nothing else in the file is decoded.
+  static func claude(_ data: Data) -> Activity? {
+    struct Session: Decodable { let status, waitingFor: String? }
+    guard let session = try? JSONDecoder().decode(Session.self, from: data) else { return nil }
+    switch session.status {
+    case "busy": return .working
+    case "idle": return .idle
+    case "waiting":
+      return ["permission prompt", "sandbox request"].contains(session.waitingFor)
+        ? .permission : .blocked
+    default: return nil
+    }
+  }
+
+  private static func activity(_ row: Row, _ tty: String, _ previous: Activity?) -> Activity {
+    if Species(program: row.name) == .claude {
+      let file = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: ".claude/sessions/\(row.pid).json")
+      if let handle = try? FileHandle(forReadingFrom: file),
+        let data = try? handle.read(upToCount: 65536), let activity = claude(data)
+      {
+        return activity
+      }
+    }
+    var info = stat()
+    guard stat("/dev/tty" + tty, &info) == 0 else { return .unknown }
+    func seconds(_ time: timespec) -> Double { Double(time.tv_sec) + Double(time.tv_nsec) / 1e9 }
+    return activity(
+      output: seconds(info.st_mtimespec), input: seconds(info.st_atimespec),
+      now: Date.now.timeIntervalSince1970, previous: previous)
+  }
+
+  package static func snapshot(_ agents: [Pane: Agent], _ apps: () -> [pid_t: App]) -> [Change]? {
     guard let rows = processes() else { return nil }
     // Listing apps and naming devices is slower than the scan, so skip both without an agent.
     guard rows.contains(where: { $0.foreground && Species(program: $0.name) != nil }) else {
       return []
     }
-    return leaders(rows, apps: apps()).compactMap { row, app in
-      block(row.tty).map {
-        .process(
-          Pane(host: host, session: app, block: $0), Species(program: row.name),
-          Rex.project(directory(row.pid)))
-      }
+    return leaders(rows, apps: apps()).flatMap { row, app -> [Change] in
+      guard let tty = block(row.tty) else { return [] }
+      let pane = Pane(host: host, session: app, block: tty)
+      let state = activity(row, tty, agents[pane]?.activity)
+      return [
+        .process(pane, Species(program: row.name), Rex.project(directory(row.pid))),
+        .report(pane, "", Record(app: nil, activity: state)),
+      ]
     }
   }
 
@@ -102,9 +146,9 @@ package enum Terminals {
     guard let rows = processes(),
       let row = leaders(rows, apps: apps).first(where: { block($0.row.tty) == pane.block })?.row,
       let found = target(row.tty, rows, apps: apps), let app = apps[found.app],
-      let tty = block(found.tty)
+      let tty = block(found.row.tty)
     else { return nil }
-    return Target(app: found.app, bundle: app.bundle, tty: tty)
+    return Target(app: found.app, bundle: app.bundle, tty: tty, process: found.row.pid)
   }
 
   private static func processes() -> [Row]? {
@@ -203,6 +247,53 @@ package enum Terminals {
       end timeout
       return false
       """
+  }
+
+  // kitty and Warp name each window in variables their shells inherit. Only these are kept.
+  static func variables(_ block: [UInt8]) -> [String: String] {
+    var values = [String: String]()
+    for item in block.split(separator: 0) {
+      let pair = String(decoding: item, as: UTF8.self).split(separator: "=", maxSplits: 1)
+      if pair.count == 2,
+        ["KITTY_LISTEN_ON", "KITTY_WINDOW_ID", "WARP_FOCUS_URL"].contains(pair[0])
+      {
+        values[String(pair[0])] = String(pair[1])
+      }
+    }
+    return values
+  }
+
+  private static func variables(of process: pid_t) -> [String: String] {
+    var mib = [CTL_KERN, KERN_PROCARGS2, process]
+    var size = 0
+    guard sysctl(&mib, 3, nil, &size, nil, 0) == 0 else { return [:] }
+    var bytes = [UInt8](repeating: 0, count: size)
+    guard sysctl(&mib, 3, &bytes, &size, nil, 0) == 0 else { return [:] }
+    return variables(Array(bytes.prefix(size)))
+  }
+
+  static func kitty(_ values: [String: String]) -> [String]? {
+    guard let socket = values["KITTY_LISTEN_ON"], socket.hasPrefix("unix:"),
+      let window = values["KITTY_WINDOW_ID"], (1...10).contains(window.utf8.count),
+      window.utf8.allSatisfy({ (48...57).contains($0) })
+    else { return nil }
+    return ["@", "--to", socket, "focus-window", "--match", "id:" + window]
+  }
+
+  static func warp(_ values: [String: String]) -> URL? {
+    guard let link = values["WARP_FOCUS_URL"],
+      link.wholeMatch(of: #/warp[a-z]*://session/[0-9a-fA-F-]{32,36}/#) != nil
+    else { return nil }
+    return URL(string: link)
+  }
+
+  // Arguments for kitty's own client. It answers only if the user enabled remote control.
+  package static func kittyCommand(_ target: Target) -> [String]? {
+    target.bundle == "net.kovidgoyal.kitty" ? kitty(variables(of: target.process)) : nil
+  }
+
+  package static func warpLink(_ target: Target) -> URL? {
+    target.bundle.hasPrefix("dev.warp.") ? warp(variables(of: target.process)) : nil
   }
 
   // Runs only on a click. macOS asks for Automation consent the first time. False means it was refused.

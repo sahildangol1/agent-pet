@@ -10,7 +10,7 @@ scripts/preview.sh
 scripts/rex-smoke.sh
 scripts/package.sh
 scripts/desktop-smoke.sh
-(cd dist && shasum -a 256 -c AgentPet-v0.1.0-universal-dev.sha256)
+(cd dist && shasum -a 256 -c AgentPet-v0.2.0-universal-dev.sha256)
 ```
 
 Packaging compiles each CPU target with SwiftPM release optimization, joins the slices with lipo, copies the character PNGs, builds the icon, strips symbols and signs. It produces a development ZIP and compressed HFS+ DMG with an Applications link, plus SHA-256 checksums. Use `DMG=0 scripts/package.sh` for ZIP only. A consistent command sequence is provided. SDK differences, signatures, timestamps and disk image metadata prevent a byte-for-byte guarantee.
@@ -39,7 +39,7 @@ The workflow uses a temporary keychain and removes key files on exit. Signing, n
 If handed a bundle instead of a regular working tree, clone it into a fresh directory first. This removes the local bundle URL from the remote list.
 
 ```sh
-git clone -b main dist/AgentPet-v0.1.0.bundle AgentPet-release
+git clone -b main dist/AgentPet-v0.2.0.bundle AgentPet-release
 cd AgentPet-release
 git remote remove origin
 ```
@@ -51,10 +51,10 @@ gh auth status
 owner=$(gh api user --jq .login)
 gh repo create "$owner/AgentPet" --public --source=. --remote=origin
 git push -u origin main
-git tag -a v0.1.0 -m 'AgentPet v0.1.0'
-git push origin v0.1.0
-gh workflow run release.yml --ref v0.1.0 -f notarize=true
-gh run list --workflow release.yml --branch v0.1.0
+git tag -a v0.2.0 -m 'AgentPet v0.2.0'
+git push origin v0.2.0
+gh workflow run release.yml --ref v0.2.0 -f notarize=true
+gh run list --workflow release.yml --branch v0.2.0
 ```
 
 Use the displayed run ID for the next commands. If the release environment requires review, approve the intended run in Actions. Confirm CI passed on the tagged commit. Inspect the downloaded package on a clean Mac before publishing.
@@ -62,11 +62,11 @@ Use the displayed run ID for the next commands. If the release environment requi
 ```sh
 read -r run_id
 gh run watch "$run_id" --exit-status
-gh run download "$run_id" -n AgentPet-v0.1.0 -D dist/release
-(cd dist/release && shasum -a 256 -c AgentPet-v0.1.0-universal.sha256)
-gh release create v0.1.0 --verify-tag --draft --title 'AgentPet v0.1.0' \
+gh run download "$run_id" -n AgentPet-v0.2.0 -D dist/release
+(cd dist/release && shasum -a 256 -c AgentPet-v0.2.0-universal.sha256)
+gh release create v0.2.0 --verify-tag --draft --title 'AgentPet v0.2.0' \
   --notes-file CHANGELOG.md dist/release/*.zip dist/release/*.dmg dist/release/*.sha256
-gh release edit v0.1.0 --draft=false
+gh release edit v0.2.0 --draft=false
 ```
 
 `scripts/install.sh` downloads the ZIP and `.sha256` of the latest published release, so keep those asset names and the `v` tag prefix.

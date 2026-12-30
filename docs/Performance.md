@@ -1,4 +1,17 @@
-# Validation record for v0.1.0
+# Validation record
+
+## v0.2.0
+
+Apple M1, 2026-12-30. The measurements further down are from v0.1.0 and were not repeated unless listed here.
+
+- Ghostty 1.4.0, kitty 0.51.1, Alacritty 0.17.0 and Warp 0.2026.12.16 ran side by side, each with a synthetic process named `codex`. All four were found, changed to Working when it began printing and returned to Idle within about four seconds of it stopping.
+- Real Codex, OpenCode and Antigravity left at their first screen in an empty home wrote nothing to the tty while idle, and an echoed key was not mistaken for work. No prompt was sent, so their Working state is inferred, not observed.
+- The kitty focus command moved between two tabs. Warp received its session link, but that the right pane came forward was not confirmed. Ghostty's click script was not run, because it needs the user's Automation consent.
+- Claude Code's `busy` and `idle` values were seen on live sessions. `waiting` follows its documentation and is covered by tests only.
+- The desktop check passed without its CPU sampling: 1, 5, 10 and 0 panels, app restart and Rex server restart. An app without a Dock icon that opened later was found within five seconds.
+- `footprint` reported 12 MB with four working pets, against 17 MB for v0.1.0. The Rex client is a separate process and is not included.
+
+## v0.1.0
 
 Apple M1, 8 GB, macOS 26.6.1 (25G76), Apple Swift 6.3.3, SDK 26.5, native arm64. Development session on 2026-12-29. Timing varies with other work on the machine.
 

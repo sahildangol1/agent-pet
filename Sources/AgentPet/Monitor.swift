@@ -129,6 +129,10 @@ final class Monitor {
   private var connections = [String: Connection]()
   private var fleet = Fleet()
   private var terminal: Task<Void, Never>?
+  // Listing apps costs more than the rest of a scan, so keep the list until one opens or quits.
+  private var running: [pid_t: Terminals.App]?
+  // Launch notifications skip apps without a Dock icon. This does not.
+  private var appChanges: NSKeyValueObservation?
   var agents: [Agent] { Array(fleet.agents.values) }
   var statuses: [String: String] { connections.mapValues(\.status) }
   var changed: () -> Void = {}
@@ -154,6 +158,10 @@ final class Monitor {
       connect(host, connection)
     }
     if scanTerminals {
+      running = nil
+      appChanges = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
+        Task { @MainActor in self?.running = nil }
+      }
       terminal = Task { [weak self] in
         while !Task.isCancelled {
           self?.scan()
@@ -176,7 +184,12 @@ final class Monitor {
   }
 
   private func scan() {
-    guard let rows = Terminals.snapshot(Self.apps) else { return }
+    let rows = Terminals.snapshot(fleet.agents) {
+      let apps = running ?? Self.apps()
+      running = apps
+      return apps
+    }
+    guard let rows else { return }
     let old = fleet.agents
     fleet.synchronize(host: Terminals.host, snapshot: rows, pending: [])
     if fleet.agents != old { changed() }
@@ -319,6 +332,22 @@ final class Monitor {
         failed(
           "Check that the tab still exists. An agent in tmux, screen or zellij needs exactly one attached tab."
         )
+        return
+      }
+      if let command = Terminals.kittyCommand(target),
+        let kitten = app.bundleURL?.appending(path: "Contents/MacOS/kitten")
+      {
+        let task = Process()
+        task.executableURL = kitten
+        task.arguments = command
+        task.standardInput = FileHandle.nullDevice
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        try? task.run()
+      }
+      if let link = Terminals.warpLink(target), let url = app.bundleURL {
+        NSWorkspace.shared.open(
+          [link], withApplicationAt: url, configuration: NSWorkspace.OpenConfiguration())
         return
       }
       if Terminals.select(target) {

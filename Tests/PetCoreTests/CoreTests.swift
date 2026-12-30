@@ -107,6 +107,7 @@ func changes() throws -> [Change] {
   #expect((0..<9).map { _ in retry.next() } == [1, 2, 4, 8, 16, 32, 60, 60, 60])
   #expect(Motion.interval(for: [.working], suspended: true) == nil)
   #expect(Motion.interval(for: [.idle], suspended: false) == 0.8)
+  #expect(Motion.interval(for: [.completed], suspended: false) == 0.8)
   #expect(Motion.interval(for: [.idle, .permission], suspended: false) == 0.1)
   #expect(Motion.interval(for: [], suspended: false) == nil)
 }
@@ -263,7 +264,7 @@ func changes() throws -> [Change] {
   #expect(Terminals.leaders(rows, apps: [:]).map(\.row.pid) == [62])
 
   func target(_ tty: Int32) -> [Int32]? {
-    Terminals.target(tty, rows, apps: apps).map { [$0.app, $0.tty] }
+    Terminals.target(tty, rows, apps: apps).map { [$0.app, $0.row.tty] }
   }
   #expect(target(13) == [10, 13])
   #expect(target(52) == [50, 52])
@@ -288,4 +289,42 @@ func changes() throws -> [Change] {
     #expect(script(bundle, "s0\" & x") == nil)
   }
   #expect(script("net.kovidgoyal.kitty") == nil)
+}
+
+@Test func terminalActivity() {
+  func state(output: Double, input: Double, _ previous: Activity? = nil) -> Activity {
+    Terminals.activity(output: 100 - output, input: 100 - input, now: 100, previous: previous)
+  }
+  #expect(state(output: 0.1, input: 60) == .working)
+  #expect(state(output: 9, input: 60) == .idle)
+  // The echo of a keystroke, during and just after typing.
+  #expect(state(output: 0.1, input: 0.2) == .idle)
+  #expect(state(output: 3.1, input: 3.3) == .idle)
+  #expect(state(output: 0.1, input: 0.2, .working) == .working)
+
+  func claude(_ json: String) -> Activity? { Terminals.claude(Data(json.utf8)) }
+  #expect(claude(#"{"status":"busy"}"#) == .working)
+  #expect(claude(#"{"status":"idle","pid":1}"#) == .idle)
+  #expect(claude(#"{"status":"waiting","waitingFor":"permission prompt"}"#) == .permission)
+  #expect(claude(#"{"status":"waiting","waitingFor":"input needed"}"#) == .blocked)
+  #expect(claude(#"{"status":"new"}"#) == nil)
+  #expect(claude("{") == nil)
+}
+
+@Test func windowVariables() {
+  func values(_ items: String...) -> [String: String] {
+    Terminals.variables(Array(items.joined(separator: "\0").utf8))
+  }
+  #expect(values("codex", "SECRET=1", "KITTY_WINDOW_ID=3") == ["KITTY_WINDOW_ID": "3"])
+  let socket = "KITTY_LISTEN_ON=unix:/tmp/k"
+  #expect(
+    Terminals.kitty(values("KITTY_WINDOW_ID=3", socket))
+      == ["@", "--to", "unix:/tmp/k", "focus-window", "--match", "id:3"])
+  #expect(Terminals.kitty(values("KITTY_WINDOW_ID=3")) == nil)
+  #expect(Terminals.kitty(values("KITTY_WINDOW_ID=3 or all", socket)) == nil)
+  #expect(Terminals.kitty(values("KITTY_WINDOW_ID=3", "KITTY_LISTEN_ON=tcp:host:1")) == nil)
+  let link = "warp://session/" + String(repeating: "a1", count: 16)
+  #expect(Terminals.warp(values("WARP_FOCUS_URL=" + link))?.absoluteString == link)
+  #expect(Terminals.warp(values("WARP_FOCUS_URL=" + link + "/x")) == nil)
+  #expect(Terminals.warp(values("WARP_FOCUS_URL=https://session/x")) == nil)
 }

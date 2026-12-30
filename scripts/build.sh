@@ -19,7 +19,7 @@ done
 swift Tools/Icon.swift "$icons" "$dest/Resources/AgentPet.icns"
 slices=()
 for arch in $archs; do
-    args=(-c release --triple "$arch-apple-macosx" --product AgentPet)
+    args=(-c release --triple "$arch-apple-macosx" --product AgentPet -Xswiftc -Osize -Xlinker -dead_strip)
     if [[ ${LOCAL_SANDBOX:-0} == 1 ]]; then args+=(--disable-sandbox --manifest-cache none); fi
     swift build "${args[@]}"
     bin=$(swift build "${args[@]}" --show-bin-path)
