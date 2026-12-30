@@ -1,7 +1,5 @@
 // Original pixel animation source. Run from the repository root with swift Art/Draw.swift.
-import CoreGraphics
 import Foundation
-import ImageIO
 
 let ink = 0x241936
 let plum = 0x503046
@@ -325,18 +323,45 @@ func frame(_ pet: Pet, _ row: Int, _ f: Int) -> [UInt32] {
   return pixels
 }
 
+// ImageIO cannot write a palette with transparency, which is a quarter of the size for this art.
 func write(_ bitmap: [UInt32], _ width: Int, _ path: String) {
-  let data = bitmap.withUnsafeBytes { Data($0) }
-  let image = CGImage(
-    width: width, height: bitmap.count / width, bitsPerComponent: 8, bitsPerPixel: 32,
-    bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-    provider: CGDataProvider(data: data as CFData)!, decode: nil, shouldInterpolate: false,
-    intent: .defaultIntent)!
-  let dest = CGImageDestinationCreateWithURL(
-    URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil)!
-  CGImageDestinationAddImage(dest, image, nil)
-  precondition(CGImageDestinationFinalize(dest))
+  func bytes(_ value: UInt32) -> Data { withUnsafeBytes(of: value.bigEndian) { Data($0) } }
+  func crc(_ data: Data) -> UInt32 {
+    ~data.reduce(~0) { sum, byte in
+      (0..<8).reduce(sum ^ UInt32(byte)) { c, _ in c & 1 == 1 ? c >> 1 ^ 0xEDB8_8320 : c >> 1 }
+    }
+  }
+  var palette = [UInt32: UInt8]()
+  var colors = Data()
+  var alphas = Data()
+  var raw = Data()
+  for (i, pixel) in bitmap.enumerated() {
+    if i % width == 0 { raw.append(0) }
+    if palette[pixel] == nil {
+      precondition(palette.count < 256)
+      palette[pixel] = UInt8(palette.count)
+      withUnsafeBytes(of: pixel) {
+        colors.append(contentsOf: $0.prefix(3))
+        alphas.append($0[3])
+      }
+    }
+    raw.append(palette[pixel]!)
+  }
+  let sum = raw.reduce((UInt32(1), UInt32(0))) { s, byte in
+    let a = (s.0 + UInt32(byte)) % 65521
+    return (a, (s.1 + a) % 65521)
+  }
+  let packed = try! (raw as NSData).compressed(using: .zlib) as Data
+  var png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+  for (name, body) in [
+    ("IHDR", bytes(UInt32(width)) + bytes(UInt32(bitmap.count / width)) + Data([8, 3, 0, 0, 0])),
+    ("sRGB", Data([0])), ("PLTE", colors), ("tRNS", alphas),
+    ("IDAT", Data([0x78, 0x9C]) + packed + bytes(sum.1 << 16 | sum.0)), ("IEND", Data()),
+  ] {
+    let chunk = Data(name.utf8) + body
+    png += bytes(UInt32(body.count)) + chunk + bytes(crc(chunk))
+  }
+  try! png.write(to: URL(fileURLWithPath: path))
 }
 for pet in Pet.allCases {
   var sheet = [UInt32]()

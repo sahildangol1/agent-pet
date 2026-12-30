@@ -61,11 +61,9 @@ package enum Terminals {
   }
 
   // An agent inside a multiplexer resolves to the tab showing it, if exactly one does.
-  static func target(_ tty: dev_t, _ rows: [Row], apps: [pid_t: App]) -> (app: pid_t, row: Row)? {
+  static func target(_ row: Row, _ rows: [Row], apps: [pid_t: App]) -> (app: pid_t, row: Row)? {
     let table = Dictionary(rows.map { ($0.pid, $0) }, uniquingKeysWith: { $1 })
-    guard let row = leaders(rows, apps: apps).first(where: { $0.row.tty == tty })?.row,
-      let found = owner(row, table, apps)
-    else { return nil }
+    guard let found = owner(row, table, apps) else { return nil }
     if apps[found.pid] != nil { return (found.pid, row) }
     let clients = rows.compactMap { client -> (app: pid_t, row: Row)? in
       guard client.foreground, client.name == found.name, let app = owner(client, table, apps),
@@ -145,7 +143,7 @@ package enum Terminals {
   package static func locate(_ pane: Pane, apps: [pid_t: App]) -> Target? {
     guard let rows = processes(),
       let row = leaders(rows, apps: apps).first(where: { block($0.row.tty) == pane.block })?.row,
-      let found = target(row.tty, rows, apps: apps), let app = apps[found.app],
+      let found = target(row, rows, apps: apps), let app = apps[found.app],
       let tty = block(found.row.tty)
     else { return nil }
     return Target(app: found.app, bundle: app.bundle, tty: tty, process: found.row.pid)

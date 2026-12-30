@@ -1,5 +1,9 @@
 # Validation record
 
+## v0.2.1
+
+All tests, the preview and the isolated Rex check passed. Every sheet decoded to the same pixels as before. One scan of about 640 processes took 0.23 ms of CPU, every two seconds.
+
 ## v0.2.0
 
 Apple M1, 2026-12-30. The measurements further down are from v0.1.0 and were not repeated unless listed here.

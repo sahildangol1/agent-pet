@@ -264,7 +264,8 @@ func changes() throws -> [Change] {
   #expect(Terminals.leaders(rows, apps: [:]).map(\.row.pid) == [62])
 
   func target(_ tty: Int32) -> [Int32]? {
-    Terminals.target(tty, rows, apps: apps).map { [$0.app, $0.row.tty] }
+    Terminals.leaders(rows, apps: apps).first { $0.row.tty == tty }
+      .flatMap { Terminals.target($0.row, rows, apps: apps) }.map { [$0.app, $0.row.tty] }
   }
   #expect(target(13) == [10, 13])
   #expect(target(52) == [50, 52])

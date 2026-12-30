@@ -4,7 +4,7 @@ Desktop pets that show what your coding agents are doing, in almost any Mac term
 
 ![Four offscreen AppKit panel captures showing working, approval, completion and idle](docs/panels.png)
 
-**v0.2.0** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code, Codex, Antigravity and OpenCode in Rex 1.0.1. The package is ad hoc signed and not notarized. See [verification and performance](docs/Performance.md).
+**v0.2.1** for macOS 15 and later. Both Apple Silicon and Intel slices are packaged. Tested on Apple Silicon with Claude Code, Codex, Antigravity and OpenCode in Rex 1.0.1. The package is ad hoc signed and not notarized. See [verification and performance](docs/Performance.md).
 
 ## Install
 

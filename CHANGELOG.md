@@ -1,3 +1,10 @@
+# AgentPet v0.2.1
+
+- Downloads are about a third smaller: 0.6 MB instead of 0.9 MB. The art is pixel for pixel the same, stored with a palette.
+- Removes a repeated process lookup when a pet is clicked.
+
+Includes everything in v0.2.0. The package is ad hoc signed and not notarized.
+
 # AgentPet v0.2.0
 
 - Shows live status in every terminal, not only Rex. Claude Code reports working, idle, approval needed and input needed. Codex, Antigravity and OpenCode show working or idle.
